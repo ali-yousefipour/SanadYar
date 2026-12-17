@@ -1,0 +1,96 @@
+name: Build and verify Windows Portable
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake libssl-dev
+      - run: cmake -S . -B build -DSANADYAR_CORE_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel 2 && ctest --test-dir build --output-on-failure
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: New-Item -ItemType Directory -Force vcpkg-cache
+      - uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: windows-vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+      - shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Assemble portable distribution and language data
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist,dist/tessdata,dist/licenses
+          Copy-Item build/Release/SanadYar*.exe dist/
+          Copy-Item build/vcpkg_installed/x64-windows/bin/*.dll dist/
+          Copy-Item README.md dist/
+          $base = 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0'
+          foreach ($lang in @('fas','eng')) {
+            Invoke-WebRequest "$base/$lang.traineddata" -OutFile "dist/tessdata/$lang.traineddata"
+          }
+          Invoke-WebRequest "$base/LICENSE" -OutFile dist/licenses/tessdata-LICENSE.txt
+          Get-ChildItem build/vcpkg_installed/x64-windows/share -Directory | ForEach-Object {
+            $license=Join-Path $_.FullName 'copyright'
+            if (Test-Path $license) { Copy-Item $license "dist/licenses/$($_.Name).txt" }
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs/VC/Redist/MSVC" -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $crt) { throw 'MSVC redistributable not found' }
+          Copy-Item "$($crt.FullName)/x64/Microsoft.VC143.CRT/*.dll" dist/
+          if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe)) { throw 'Missing executable' }
+          # Generate a PNG fixture with Windows System.Drawing; exercise packaged executable and OCR.
+          Add-Type -AssemblyName System.Drawing
+          $bmp = [System.Drawing.Bitmap]::new(320,320)
+          $g=[System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::White)
+          $g.DrawString('TEST 123',[System.Drawing.Font]::new('Arial',24),[System.Drawing.Brushes]::Black,10,10)
+          $g.Dispose(); $bmp.Save("$pwd/fixture.png",[System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+          & ./dist/SanadYar-cli.exe fixture.png packaged-test.html dist/tessdata
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path packaged-test.html)) { throw 'Packaged CLI failed' }
+          if (Select-String -Quiet -Path packaged-test.html -Pattern 'OCR unavailable') { throw 'OCR failed to initialize' }
+          if (!(Select-String -Quiet -Path packaged-test.html -Pattern 'TEST')) { throw 'OCR smoke result missing' }
+          Compress-Archive -Path dist/* -DestinationPath SanadYar-Windows-x64-Portable.zip
+          (Get-FileHash SanadYar-Windows-x64-Portable.zip -Algorithm SHA256).Hash.ToLower() + '  SanadYar-Windows-x64-Portable.zip' | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Item SanadYar-Windows-x64-Portable.zip | Select-Object Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SanadYar-Windows-x64-Portable
+          path: |
+            SanadYar-Windows-x64-Portable.zip
+            SHA256SUMS.txt
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [core, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SanadYar-Windows-x64-Portable
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          tag="v0.1.0-preview.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" SanadYar-Windows-x64-Portable.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "SanadYar 0.1.0 Preview (${GITHUB_RUN_NUMBER})" --notes "Experimental forensic triage. No validated AI weights are bundled. Indicators are not proof of forgery or authenticity."
