@@ -144,6 +144,12 @@ void handleFrames(worker::FrameParser& parser, std::optional<Document>& document
 Document inspectIsolated(const std::filesystem::path& input, const std::filesystem::path& tessdata,
                          const std::filesystem::path& model, const AnalysisControl& control) {
     control.checkpoint();
+    if (input.empty()) throw std::runtime_error("Input path is empty");
+    // The worker has the application directory as its working directory. Resolve caller paths
+    // before process creation so relative CLI input, tessdata, and model paths keep their meaning.
+    const auto requestInput = std::filesystem::absolute(input);
+    const auto requestTessdata = tessdata.empty() ? std::filesystem::path{} : std::filesystem::absolute(tessdata);
+    const auto requestModel = model.empty() ? std::filesystem::path{} : std::filesystem::absolute(model);
     const auto appPath = std::filesystem::path(executablePath());
     const auto workerPath = appPath.parent_path() / L"SanadYar-worker.exe";
     const auto workingDirectory = appPath.parent_path();
@@ -208,7 +214,7 @@ Document inspectIsolated(const std::filesystem::path& input, const std::filesyst
     thread.reset();
 
     try {
-        const auto requestPayload = worker::encodeRequest({input, tessdata, model});
+        const auto requestPayload = worker::encodeRequest({requestInput, requestTessdata, requestModel});
         const auto requestFrame = worker::encodeFrame(worker::FrameType::request, requestPayload);
         writeAll(parentInput.get(), requestFrame);
         parentInput.reset();

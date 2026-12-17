@@ -41,6 +41,8 @@ int main(){
 #ifdef _WIN32
  auto isolated=sy::inspectIsolated(unicodeInput);CHECK(isolated.hash==ud.hash);CHECK(isolated.pages.size()==ud.pages.size());
  CHECK(isolated.previews.size()==ud.previews.size()&&isolated.previews[0].rgb==ud.previews[0].rgb);
+ auto relativeInput=fs::relative(unicodeInput,fs::current_path());
+ auto relativeIsolated=sy::inspectIsolated(relativeInput);CHECK(relativeIsolated.hash==ud.hash);
  std::stop_source workerStop;
  sy::AnalysisControl workerControl{workerStop.get_token(),[&](unsigned completed,unsigned){if(completed==0)workerStop.request_stop();}};
  bool workerCancelled=false;

@@ -10,11 +10,12 @@
 
 ## Stage 02 — شاخهٔ توسعه
 
-- PR #5 پیش‌نویس و باز است. head ثبت‌شدهٔ آن `b0ef84e5b9b226e7fe3a8948341ed52b23938502` است؛ [Run #33](https://github.com/ali-yousefipour/SanadYar/actions/runs/50155970552) مربوط به همین head است، core را گذرانده و هنگام به‌روزرسانی مستندات Windows CMake را اجرا می‌کند.
-- شاخهٔ محلی `feat/stage02-hardening-20261218` اکنون worker ویندوز، پروتکل IPC محدود، سقف‌های Job Object، آزمون protocol و worker/cancel، و موتور نسخهٔ اولیهٔ SIFT/RANSAC برای copy-move با fixture مثبت/منفی را هم دارد؛ این تغییرات هنوز commit/push و توسط CI تأیید نشده‌اند.
-- CMake/MSVC روی این workstation موجود نیست؛ تا اجرای CI جدید، نتیجهٔ build برای worker نامعلوم است.
+- PR #5 پیش‌نویس و باز است؛ head منتشرشده `c4c44408f9624927c1bbe8c3de8066832176daf9` است. در [Run #36](https://github.com/ali-yousefipour/SanadYar/actions/runs/50167443715)، core، Windows build و هر ۵ CTest موفق شدند؛ آزمون synthetic SIFT و worker protocol هم پاس شدند.
+- همان run در smoke test CLI بسته‌بندی‌شده با `Cannot open input` شکست خورد. علت مشخص شد: مسیرهای نسبی ورودی/tessdata پس از اجرای worker با پوشهٔ برنامه به‌عنوان current directory معنا عوض می‌کردند.
+- fix مسیر مطلق و آزمون worker با ورودی نسبی Unicode اکنون در working tree محلی است و هنوز commit/push یا CI نشده؛ smoke test بسته هنوز نیاز به اجرای دوباره دارد.
+- CMake/MSVC روی این workstation موجود نیست؛ build فعلی فقط از Windows CI شواهد دارد.
 - Worker با همان توکن کاربر اجرا می‌شود و sandbox دسترسی فایل یا شبکه نیست. Fuzz کامل decoderها، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی مستقل باقی مانده‌اند.
 
 ## گام بعدی
 
-Push تغییرات Stage 02 به PR #5، بررسی run جدید، رفع خطاهای واقعی و ادغام فقط پس از موفقیت core و Windows. PRهای #3 و #4 پس از تثبیت PR تجمیعی به‌عنوان کار superseded بسته شوند. Stable مجاز نیست.
+Push fix مسیر نسبی به PR #5، بررسی exact-head Windows/Portable CI، رفع خطاهای واقعی و ادغام فقط پس از موفقیت همهٔ مراحل. PRهای #3 و #4 پس از تثبیت PR تجمیعی به‌عنوان کار superseded بسته شوند. Stable مجاز نیست.

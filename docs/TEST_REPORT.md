@@ -10,12 +10,13 @@
 
 ## Stage 02 — وضعیت آزمون
 
-- [Run #33](https://github.com/ali-yousefipour/SanadYar/actions/runs/50155970552) روی head قدیمی `b0ef84e5b9b226e7fe3a8948341ed52b23938502`: core موفق؛ Windows در مرحلهٔ CMake هنگام آخرین بررسی هنوز در جریان بود. این run کد worker تازه را شامل نمی‌شود.
-- تغییر worker، موتور SIFT/RANSAC و تست‌های synthetic مثبت/منفی/الگوی تکراری در working tree محلی هستند و هنوز به GitHub نرفته‌اند. هیچ نتیجهٔ build یا تست برای این تغییرات ادعا نمی‌شود.
-- CMake/MSVC محلی در دسترس نیست؛ اعتبارسنجی کامل worker باید با Windows CI روی head جدید انجام شود.
+- [Run #36](https://github.com/ali-yousefipour/SanadYar/actions/runs/50167443715), commit `c4c44408f9624927c1bbe8c3de8066832176daf9`: core موفق؛ Windows Release build و CTest موفق (5/5): `forensic_core`, `analysis_control`, `document_integration`, `copy_move_sift_synthetic`, `worker_protocol`.
+- همان run در مرحلهٔ ساخت portable CLI smoke شکست خورد: packaged CLI روی ورودی نسبی `fixture.png` پیغام `Cannot open input` داد. مرحلهٔ OCR فارسی/GUI و artifact به همین دلیل اجرا نشدند.
+- علت، باقی‌ماندن مسیرهای نسبی ورودی و tessdata در IPC بود، درحالی‌که worker با current directory متفاوت اجرا می‌شود. fix تبدیل ورودی/tessdata/model به مسیر مطلق و تست مسیر نسبی Unicode فعلاً محلی و منتظر CI است.
+- CMake/MSVC محلی در دسترس نیست؛ هیچ نتیجه‌ای برای fix جدید یا بستهٔ نهایی ادعا نمی‌شود.
 
 ## آزمون‌های دستی/ارزیابی‌نشده
 
 - در Preview منتشرشده، انتخاب فایل و ذخیره گزارش از طریق UI دستی بررسی نشده است؛ workflow فقط lifecycle پنجره را تأیید کرده.
-- نصب پاک Windows 10/11، fuzz کامل decoder، sanitizer کل برنامه، محدودیت‌های worker جدید، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
+- بررسی کامل asset بسته، GUI تعاملی با انتخاب/ذخیرهٔ دستی، نصب پاک Windows 10/11، fuzz کامل decoder، sanitizer کل برنامه، محدودیت‌های worker جدید، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
 - fixtureهای مصنوعی و OCR آزمایشی اثبات جعل یا دقت کارشناسی نیستند. Preview stable نیست.

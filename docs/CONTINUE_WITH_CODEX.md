@@ -1,8 +1,8 @@
 # وضعیت فعلی — 2026-12-18
 
 - Stage 01 روی main و Preview منتشر شده؛ commit و tag دقیق در `PROJECT_STATUS.md` و hash asset در `TEST_REPORT.md` ثبت شده‌اند.
-- PR #5 تجمیعی Stage 02 باز و Draft است. head فعلی PR شامل محدودیت‌های قبلی است؛ worker ویندوز، پروتکل IPC، SIFT/RANSAC copy-move، fixtureهای synthetic، مستندات جدید و وابستگی OpenCV calib3d هنوز فقط در working tree محلی‌اند و CI نشده‌اند.
-- گام بعد: بازبینی سورس/`git diff --check`، commit و push به PR #5، سپس انتظار برای core و Windows CTest/Portable CI. هیچ Preview یا ادغامی برای Stage 02 را پیش از موفقیت head دقیق انجام نده.
+- PR #5 تجمیعی Stage 02 باز و Draft است. head `c4c44408f9624927c1bbe8c3de8066832176daf9`، build و CTest ویندوز 5/5 پاس شدند؛ run #36 در portable CLI smoke با مسیر نسبی ورودی شکست خورد.
+- fix resolve مسیرهای نسبی در `inspectIsolated` و آزمون worker با ورودی نسبی Unicode اکنون محلی و commit‌نشده است. گام بعد: `git diff --check`، commit/push، سپس exact-head Windows/Portable CI را بررسی و خطاها را رفع کن. تا موفقیت run جدید، PR را merge یا Preview تازه منتشر نکن.
 - worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
 
 # مأموریت Codex
