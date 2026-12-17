@@ -120,6 +120,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [core, windows]
     runs-on: ubuntu-latest
+    concurrency:
+      group: sanadyar-preview-${{ github.sha }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -132,5 +135,15 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS.txt
-          tag="v0.1.0-preview.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" SanadYar-Windows-x64-Portable.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "SanadYar 0.1.0 Preview (${GITHUB_RUN_NUMBER})" --notes "Experimental forensic triage. No validated AI weights are bundled. Indicators are not proof of forgery or authenticity."
+          tag="v0.1.0-preview.${GITHUB_SHA}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            ref="$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha')"
+            test "$ref" = "$GITHUB_SHA"
+            gh release view "$tag" --json isDraft,isPrerelease --jq 'if (.isPrerelease and (.isDraft|not)) then "verified preview" else error("Unexpected release status") end'
+            mkdir existing-release
+            gh release download "$tag" --dir existing-release --pattern 'SanadYar-Windows-x64-Portable.zip' --pattern 'SHA256SUMS.txt'
+            (cd existing-release && sha256sum -c SHA256SUMS.txt)
+            echo "Existing verified preview retained; no assets overwritten."
+          else
+            gh release create "$tag" SanadYar-Windows-x64-Portable.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "SanadYar 0.1.0 Preview (${GITHUB_SHA:0:12})" --notes "Experimental forensic triage. No validated AI weights are bundled. Indicators are not proof of forgery or authenticity."
+          fi
