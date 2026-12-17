@@ -66,10 +66,50 @@ jobs:
           & ./dist/SanadYar-cli.exe fixture.png packaged-test.html dist/tessdata
           if ($LASTEXITCODE -ne 0 -or !(Test-Path packaged-test.html)) { throw 'Packaged CLI failed' }
           if (Select-String -Quiet -Path packaged-test.html -Pattern 'OCR unavailable') { throw 'OCR failed to initialize' }
-          if (!(Select-String -Quiet -Path packaged-test.html -Pattern 'TEST')) { throw 'OCR smoke result missing' }
+          $html = Get-Content packaged-test.html -Raw -Encoding UTF8
+          $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch 'TEST\s+123') { throw 'English OCR text missing from actual OCR section' }
           Compress-Archive -Path dist/* -DestinationPath SanadYar-Windows-x64-Portable.zip
           (Get-FileHash SanadYar-Windows-x64-Portable.zip -Algorithm SHA256).Hash.ToLower() + '  SanadYar-Windows-x64-Portable.zip' | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Item SanadYar-Windows-x64-Portable.zip | Select-Object Name,Length
+      - name: Verify extracted portable package, Persian OCR and native window
+        shell: pwsh
+        run: |
+          $zip = Get-Item SanadYar-Windows-x64-Portable.zip
+          $expected = (Get-Content SHA256SUMS.txt -Raw).Split(' ')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Archive hash mismatch' }
+          $portable = Join-Path $env:RUNNER_TEMP 'سندیار آزمایشی'
+          Expand-Archive -Path $zip.FullName -DestinationPath $portable -Force
+          $fixture = Join-Path $portable 'نمونه فارسی.png'
+          $report = Join-Path $portable 'گزارش فارسی.html'
+          Add-Type -AssemblyName System.Drawing
+          $bmp = [System.Drawing.Bitmap]::new(800,240)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $font = [System.Drawing.Font]::new('Tahoma',42)
+          try {
+            $g.Clear([System.Drawing.Color]::White)
+            $g.DrawString('سلام ایران', $font, [System.Drawing.Brushes]::Black, 30, 40)
+            $bmp.Save($fixture,[System.Drawing.Imaging.ImageFormat]::Png)
+          } finally { $font.Dispose(); $g.Dispose(); $bmp.Dispose() }
+          $cli = Join-Path $portable 'SanadYar-cli.exe'
+          & $cli $fixture $report (Join-Path $portable 'tessdata')
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $report)) { throw 'Extracted Unicode portable CLI failed' }
+          $html = Get-Content $report -Raw -Encoding UTF8
+          $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch '[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]{2,}') { throw 'Persian OCR text missing from actual OCR section' }
+          $inputHash = (Get-FileHash $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (!$html.Contains($inputHash)) { throw 'Report input SHA-256 mismatch' }
+          $app = Start-Process -FilePath (Join-Path $portable 'SanadYar.exe') -WorkingDirectory $portable -PassThru
+          try {
+            if (!$app.WaitForInputIdle(15000)) { throw 'Native GUI did not initialize' }
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Native GUI main window not available' }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw 'Native GUI did not close cleanly' }
+            if ($app.ExitCode -ne 0) { throw "Native GUI exit code: $($app.ExitCode)" }
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+            $app.Dispose()
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: SanadYar-Windows-x64-Portable
