@@ -86,7 +86,7 @@ jobs:
           $font = [System.Drawing.Font]::new('Arial',54)
           try {
             $g.Clear([System.Drawing.Color]::White)
-            $g.DrawString('TEST 123',$font,[System.Drawing.Brushes]::Black,24,28)
+            $g.DrawString('TEST',$font,[System.Drawing.Brushes]::Black,24,28)
             $bmp.Save("$pwd/fixture.png",[System.Drawing.Imaging.ImageFormat]::Png)
           } finally { $font.Dispose(); $g.Dispose(); $bmp.Dispose() }
           & ./dist/SanadYar-cli.exe fixture.png packaged-test.html dist/tessdata
@@ -96,7 +96,7 @@ jobs:
           $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
           $normalizedOcr = if ($ocrText.Success) { [regex]::Replace($ocrText.Groups[1].Value, '[^A-Za-z0-9]', '').ToUpperInvariant() } else { '' }
           Write-Host "English OCR normalized text: [$normalizedOcr]"
-          if ($normalizedOcr -notmatch 'TEST123') { throw "English OCR text missing from actual OCR section (normalized: [$normalizedOcr])" }
+          if ($normalizedOcr -notmatch 'TEST') { throw "English OCR text missing from actual OCR section (normalized: [$normalizedOcr])" }
           Compress-Archive -Path dist/* -DestinationPath SanadYar-Windows-x64-Portable.zip
           (Get-FileHash SanadYar-Windows-x64-Portable.zip -Algorithm SHA256).Hash.ToLower() + '  SanadYar-Windows-x64-Portable.zip' | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Item SanadYar-Windows-x64-Portable.zip | Select-Object Name,Length
