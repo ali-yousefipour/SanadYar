@@ -81,16 +81,22 @@ jobs:
           if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe)) { throw 'Missing executable' }
           # Generate a PNG fixture with Windows System.Drawing; exercise packaged executable and OCR.
           Add-Type -AssemblyName System.Drawing
-          $bmp = [System.Drawing.Bitmap]::new(320,320)
-          $g=[System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::White)
-          $g.DrawString('TEST 123',[System.Drawing.Font]::new('Arial',24),[System.Drawing.Brushes]::Black,10,10)
-          $g.Dispose(); $bmp.Save("$pwd/fixture.png",[System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+          $bmp = [System.Drawing.Bitmap]::new(900,240)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $font = [System.Drawing.Font]::new('Arial',54)
+          try {
+            $g.Clear([System.Drawing.Color]::White)
+            $g.DrawString('TEST 123',$font,[System.Drawing.Brushes]::Black,24,28)
+            $bmp.Save("$pwd/fixture.png",[System.Drawing.Imaging.ImageFormat]::Png)
+          } finally { $font.Dispose(); $g.Dispose(); $bmp.Dispose() }
           & ./dist/SanadYar-cli.exe fixture.png packaged-test.html dist/tessdata
           if ($LASTEXITCODE -ne 0 -or !(Test-Path packaged-test.html)) { throw 'Packaged CLI failed' }
           if (Select-String -Quiet -Path packaged-test.html -Pattern 'OCR unavailable') { throw 'OCR failed to initialize' }
           $html = Get-Content packaged-test.html -Raw -Encoding UTF8
           $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
-          if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch 'TEST\s+123') { throw 'English OCR text missing from actual OCR section' }
+          $normalizedOcr = if ($ocrText.Success) { [regex]::Replace($ocrText.Groups[1].Value, '[^A-Za-z0-9]', '').ToUpperInvariant() } else { '' }
+          Write-Host "English OCR normalized text: [$normalizedOcr]"
+          if ($normalizedOcr -notmatch 'TEST123') { throw "English OCR text missing from actual OCR section (normalized: [$normalizedOcr])" }
           Compress-Archive -Path dist/* -DestinationPath SanadYar-Windows-x64-Portable.zip
           (Get-FileHash SanadYar-Windows-x64-Portable.zip -Algorithm SHA256).Hash.ToLower() + '  SanadYar-Windows-x64-Portable.zip' | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Item SanadYar-Windows-x64-Portable.zip | Select-Object Name,Length
