@@ -31,6 +31,22 @@ Image rgb(const cv::Mat& bgr){
  if(bgr.empty()||bgr.type()!=CV_8UC3||uint64_t(bgr.cols)*bgr.rows>24000000)throw std::runtime_error("Invalid or oversized decoded image");
  cv::Mat r;cv::cvtColor(bgr,r,cv::COLOR_BGR2RGB);return {r.cols,r.rows,std::vector<uint8_t>(r.data,r.data+r.total()*3)};
 }
+bool readTessdataFile(const char* filename,std::vector<char>* data){
+ if(!filename||!data)return false;
+ try{
+  // Tesseract's default reader uses narrow file APIs on Windows. The C++20
+  // filesystem path overload keeps UTF-8 tessdata paths native on Windows.
+  std::ifstream input(fs::u8path(filename),std::ios::binary|std::ios::ate);
+  if(!input)return false;
+  const auto end=input.tellg();if(end==std::ifstream::pos_type(-1))return false;
+  const auto length=static_cast<std::streamoff>(end);
+  constexpr std::uint64_t maxTessdataFileBytes=64ull*1024*1024;
+  if(length<=0||static_cast<std::uint64_t>(length)>maxTessdataFileBytes)return false;
+  std::vector<char> contents(static_cast<std::size_t>(length));input.seekg(0);
+  if(!input.read(contents.data(),static_cast<std::streamsize>(contents.size())))return false;
+  *data=std::move(contents);return true;
+ }catch(...){return false;}
+}
 void dimensions(uint64_t w,uint64_t h){
  if(!w||!h||w>12000||h>12000||w*h>24000000)throw std::runtime_error("Raster dimensions exceed safety limit");
 }
@@ -94,9 +110,9 @@ void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,c
   }
   p.notes.push_back("External model scores are uncalibrated unless independently validated; border patches may be omitted.");
  }
- d.pages.push_back(std::move(p));cv::Mat small;
+ d.pages.push_back(std::move(p));cv::Mat preview;
  double scale=std::min(1.,1200./std::max(bgr.cols,bgr.rows));
- cv::resize(bgr,small,{},scale,scale,cv::INTER_AREA);d.previews.push_back(rgb(small));
+ cv::resize(bgr,preview,{},scale,scale,cv::INTER_AREA);d.previews.push_back(rgb(preview));
  if(ocr){ocr->SetImage(image.rgb.data(),image.w,image.h,3,image.w*3);ocr->SetSourceResolution(300);
   std::unique_ptr<char[]> text(ocr->GetUTF8Text());d.ocr.emplace_back(text?text.get():"");ocr->Clear();
  }else d.ocr.emplace_back();
@@ -125,7 +141,7 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
  std::unique_ptr<tesseract::TessBaseAPI> ocr;
  if(!tessdata.empty()){ocr=std::make_unique<tesseract::TessBaseAPI>();auto dir=u8(tessdata);
   // Require both languages, never silently report that Farsi was used when it was unavailable.
-  if(!fs::exists(tessdata/"fas.traineddata")||!fs::exists(tessdata/"eng.traineddata")||ocr->Init(dir.c_str(),"fas+eng",tesseract::OEM_LSTM_ONLY)!=0){ocr.reset();d.notes.push_back("OCR unavailable: Persian/English traineddata missing or initialization failed.");}
+  if(!fs::exists(tessdata/"fas.traineddata")||!fs::exists(tessdata/"eng.traineddata")||ocr->Init(dir.c_str(),0,"fas+eng",tesseract::OEM_LSTM_ONLY,nullptr,0,nullptr,nullptr,false,&readTessdataFile)!=0){ocr.reset();d.notes.push_back("OCR unavailable: Persian/English traineddata missing or initialization failed.");}
  }else d.notes.push_back("OCR not requested.");
  std::unique_ptr<cv::dnn::Net> net;
  if(!model.empty()){auto mb=read(model,16*1024*1024);d.notes.push_back("External ONNX SHA-256: "+sha256(mb));net=std::make_unique<cv::dnn::Net>(cv::dnn::readNetFromONNX(reinterpret_cast<const char*>(mb.data()),mb.size()));}
