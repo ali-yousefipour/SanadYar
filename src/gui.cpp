@@ -11,9 +11,10 @@
 #include <iterator>
 namespace {
 constexpr int OPEN=100,SAVE=101,PAGE=102,OVERLAY=103;
-constexpr UINT DONE=WM_APP+1;
+constexpr UINT DONE=WM_APP+1,PROGRESS=WM_APP+2;
 HWND openBtn,saveBtn,combo,overlay,status,detail;HFONT font;bool busy=false;
 std::unique_ptr<sy::Document> result;
+std::stop_source analysisStop;
 std::wstring wstr(const std::string& s){if(s.empty())return {};int n=MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),nullptr,0);std::wstring o(n,L'\0');if(n)MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),o.data(),n);return o;}
 std::filesystem::path appdir(){std::wstring buf(32768,L'\0');auto n=GetModuleFileNameW(nullptr,buf.data(),DWORD(buf.size()));if(!n||n>=buf.size())throw std::runtime_error("Executable path unavailable");buf.resize(n);return std::filesystem::path(buf).parent_path();}
 std::filesystem::path file(HWND parent,bool save){
@@ -32,15 +33,24 @@ void show(HWND w){
 }
 void start(HWND w){
  auto path=file(w,false);if(path.empty())return;
- busy=true;result.reset();EnableWindow(openBtn,FALSE);EnableWindow(saveBtn,FALSE);EnableWindow(combo,FALSE);SetWindowTextW(status,L"در حال تحلیل آفلاین سند…");SetWindowTextW(detail,L"");InvalidateRect(w,nullptr,TRUE);
- std::thread([w,path=std::move(path)]{
+ busy=true;analysisStop=std::stop_source{};result.reset();SetWindowTextW(openBtn,L"لغو تحلیل");EnableWindow(openBtn,TRUE);EnableWindow(saveBtn,FALSE);EnableWindow(combo,FALSE);SendMessageW(combo,CB_RESETCONTENT,0,0);SetWindowTextW(status,L"در حال آماده‌سازی سند…");SetWindowTextW(detail,L"");InvalidateRect(w,nullptr,TRUE);
+ try{std::thread([w,path=std::move(path),token=analysisStop.get_token()]{
   auto o=std::make_unique<Outcome>();
-  try{winrt::init_apartment();o->doc=std::make_unique<sy::Document>(sy::inspect(path,appdir()/L"tessdata"));winrt::uninit_apartment();}
+  try{
+   struct Apartment {Apartment(){winrt::init_apartment();}~Apartment(){winrt::uninit_apartment();}} apartment;
+   sy::AnalysisControl control{token,[w](unsigned completed,unsigned total){PostMessageW(w,PROGRESS,WPARAM(completed),LPARAM(total));}};
+   o->doc=std::make_unique<sy::Document>(sy::inspect(path,appdir()/L"tessdata",{},control));
+  }
+  catch(const sy::AnalysisCancelled&){o->error=L"تحلیل لغو شد؛ نتیجه ناقص ذخیره نمی‌شود." ;}
   catch(const winrt::hresult_error& e){o->error=e.message().c_str();}
   catch(const std::exception& e){o->error=wstr(e.what());}
   catch(...){o->error=L"خطای ناشناخته در تحلیل";}
   auto raw=o.release();if(!PostMessageW(w,DONE,0,reinterpret_cast<LPARAM>(raw)))delete raw;
- }).detach();
+ }).detach();}
+ catch(const std::exception& e){busy=false;SetWindowTextW(openBtn,L"باز کردن مدرک");SetWindowTextW(status,wstr(e.what()).c_str());}
+}
+void cancelAnalysis(){
+ if(busy){analysisStop.request_stop();EnableWindow(openBtn,FALSE);SetWindowTextW(status,L"درخواست لغو ثبت شد؛ در نخستین نقطه امن متوقف می‌شود.");}
 }
 HWND control(HWND w,const wchar_t* cls,const wchar_t* title,DWORD style,int id,DWORD ex=0){
  auto h=CreateWindowExW(ex,cls,title,WS_CHILD|WS_VISIBLE|style,0,0,0,0,w,reinterpret_cast<HMENU>(INT_PTR(id)),GetModuleHandleW(nullptr),nullptr);SendMessageW(h,WM_SETFONT,WPARAM(font),TRUE);return h;
@@ -61,13 +71,20 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
   MoveWindow(openBtn,x-160,12,148,34,TRUE);MoveWindow(saveBtn,x-315,12,145,34,TRUE);MoveWindow(combo,12,12,100,200,TRUE);MoveWindow(overlay,125,12,210,34,TRUE);MoveWindow(status,12,55,x-24,28,TRUE);
   MoveWindow(detail,x-side-12,94,side,y-106,TRUE);InvalidateRect(w,nullptr,TRUE);return 0;}
  case WM_COMMAND:
-  if(LOWORD(wp)==OPEN&&!busy){start(w);return 0;}
+  if(LOWORD(wp)==OPEN){if(busy)cancelAnalysis();else start(w);return 0;}
   if(LOWORD(wp)==SAVE&&result){auto p=file(w,true);if(!p.empty())try{sy::saveReport(p,sy::report(*result));MessageBoxW(w,L"گزارش ذخیره شد.",L"سندیار",MB_OK);}catch(const std::exception& e){MessageBoxW(w,wstr(e.what()).c_str(),L"خطا",MB_ICONERROR);}return 0;}
   if(LOWORD(wp)==PAGE&&HIWORD(wp)==CBN_SELCHANGE){show(w);return 0;}
   if(LOWORD(wp)==OVERLAY){InvalidateRect(w,nullptr,TRUE);return 0;}
   break;
+ case PROGRESS:{
+  if(busy&&!analysisStop.stop_requested()&&lp>0){
+   auto s=L"صفحات تکمیل‌شده: "+std::to_wstring(wp)+L" از "+std::to_wstring(lp)+L" ("+std::to_wstring(wp*100/static_cast<unsigned long long>(lp))+L"٪)";
+   SetWindowTextW(status,s.c_str());
+  }return 0;}
  case DONE:{
-  std::unique_ptr<Outcome> o(reinterpret_cast<Outcome*>(lp));busy=false;EnableWindow(openBtn,TRUE);
+  std::unique_ptr<Outcome> o(reinterpret_cast<Outcome*>(lp));
+  if(analysisStop.stop_requested()){o->doc.reset();o->error=L"تحلیل لغو شد؛ نتیجه ناقص ذخیره نمی‌شود.";}
+  busy=false;SetWindowTextW(openBtn,L"باز کردن مدرک");EnableWindow(openBtn,TRUE);
   if(!o->doc){SetWindowTextW(status,o->error.c_str());return 0;}
   result=std::move(o->doc);SendMessageW(combo,CB_RESETCONTENT,0,0);
   for(size_t i=0;i<result->pages.size();++i){auto s=L"صفحه "+std::to_wstring(i+1);SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(s.c_str()));}
@@ -80,7 +97,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(SendMessageW(overlay,BM_GETCHECK,0,0)==BST_CHECKED){auto pen=CreatePen(PS_SOLID,2,RGB(195,40,40));auto oldP=SelectObject(dc,pen),oldB=SelectObject(dc,GetStockObject(HOLLOW_BRUSH));for(auto& r:p.regions)Rectangle(dc,x+int(double(r.x)*dw/p.width),y+int(double(r.y)*dh/p.height),x+int(double(r.x+r.w)*dw/p.width),y+int(double(r.y+r.h)*dh/p.height));SelectObject(dc,oldP);SelectObject(dc,oldB);DeleteObject(pen);}
    }
   }EndPaint(w,&ps);return 0;}
- case WM_CLOSE:if(busy){MessageBoxW(w,L"ابتدا منتظر پایان تحلیل بمانید.",L"سندیار",MB_OK);return 0;}DestroyWindow(w);return 0;
+ case WM_CLOSE:if(busy){cancelAnalysis();return 0;}DestroyWindow(w);return 0;
  case WM_DESTROY:DeleteObject(font);PostQuitMessage(0);return 0;
  }
  return DefWindowProcW(w,msg,wp,lp);
