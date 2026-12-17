@@ -12,6 +12,18 @@
 #include <cctype>
 #include <sstream>
 #include <stdexcept>
+#include <openssl/rand.h>
+#include <array>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Data.Pdf.h>
@@ -164,7 +176,58 @@ std::string report(const Document& d){
  }return s.str()+"</html>";
 }
 void saveReport(const fs::path& p,const std::string& content){
- if(fs::exists(p))throw std::runtime_error("Report already exists; choose a new file to preserve evidence");
- std::ofstream f(p,std::ios::binary);if(!f||!(f<<content))throw std::runtime_error("Report write failed");
+ // Publish only a fully written report, using a same-directory exclusive temporary
+ // file and an atomic no-replace operation. No check-then-truncate race.
+ if(p.filename().empty())throw std::runtime_error("Invalid report path");
+ std::array<unsigned char,16> random{};
+ if(RAND_bytes(random.data(),static_cast<int>(random.size()))!=1)throw std::runtime_error("Report temporary name generation failed");
+ std::string suffix=".sanadyar-";
+ constexpr char hex[]="0123456789abcdef";
+ for(auto c:random){suffix+=hex[c>>4];suffix+=hex[c&15];}
+ auto tmp=p.parent_path()/fs::path(suffix+".tmp");
+#ifdef _WIN32
+ HANDLE file=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+ if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot create exclusive report temporary file");
+ try{
+  size_t offset=0;
+  while(offset<content.size()){
+   DWORD written=0;
+   const auto count=static_cast<DWORD>(std::min<size_t>(content.size()-offset,1024*1024));
+   if(!WriteFile(file,content.data()+offset,count,&written,nullptr)||written!=count)throw std::runtime_error("Report write failed");
+   offset+=written;
+  }
+  if(!FlushFileBuffers(file))throw std::runtime_error("Report flush failed");
+  const BOOL closed=CloseHandle(file);file=INVALID_HANDLE_VALUE;
+  if(!closed)throw std::runtime_error("Report close failed");
+  // MOVEFILE_REPLACE_EXISTING deliberately absent.
+  if(!MoveFileExW(tmp.c_str(),p.c_str(),MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Cannot publish report; destination may already exist");
+ }catch(...){
+  if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);
+  DeleteFileW(tmp.c_str());throw;
+ }
+#else
+ int fd=::open(tmp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+ if(fd<0)throw std::runtime_error("Cannot create exclusive report temporary file");
+ try{
+  size_t offset=0;
+  while(offset<content.size()){
+   const auto count=std::min<size_t>(content.size()-offset,1024*1024);
+   const auto n=::write(fd,content.data()+offset,count);
+   if(n<0&&errno==EINTR)continue;
+   if(n<=0)throw std::runtime_error("Report write failed");
+   offset+=static_cast<size_t>(n);
+  }
+  if(::fsync(fd)!=0)throw std::runtime_error("Report flush failed");
+  const int closed=::close(fd);fd=-1;
+  if(closed!=0)throw std::runtime_error("Report close failed");
+  // link fails if any destination entry exists, including a dangling symlink.
+  if(::link(tmp.c_str(),p.c_str())!=0)throw std::runtime_error("Cannot publish report; destination may already exist");
+ }catch(...){
+  if(fd>=0)::close(fd);
+  ::unlink(tmp.c_str());throw;
+ }
+ // A cleanup failure cannot undo a successfully published report.
+ ::unlink(tmp.c_str());
+#endif
 }
 }
