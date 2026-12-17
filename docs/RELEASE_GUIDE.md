@@ -10,7 +10,7 @@
 
 ## وضعیت فعلی
 
-Preview منتشرشده: `v0.1.0-preview.2131405691ab607ae2dcf92de74adbb95d3fb4c4`، target commit `2131405691ab607ae2dcf92de74adbb95d3fb4c4`. بستهٔ منتشرشده متعلق به Stage 01 است و worker مرحلهٔ دوم را شامل نمی‌شود.
+Preview مرحلهٔ دوم: [`v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd)، target commit `16e5f95bd03b0f34a12e1962baba05ec961de4cd`. Portable ZIP برابر 23,773,454 بایت و SHA-256 آن `bc574a18b859917ba86d7d52498f1227bae96af8bb61db878981f0346ed211f1` است؛ این فایل با checksum manifest تطبیق داده شد.
 
 ## Stable
 

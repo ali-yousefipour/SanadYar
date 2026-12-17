@@ -1,8 +1,9 @@
 # وضعیت فعلی — 2026-12-18
 
 - Stage 01 روی main و Preview منتشر شده؛ commit و tag دقیق در `PROJECT_STATUS.md` و hash asset در `TEST_REPORT.md` ثبت شده‌اند.
-- PR #5 تجمیعی Stage 02 باز و Draft است. commit پیاده‌سازی `1701b688ae21286f13a5022dabf5fd3de963a34b` در [Run #38](https://github.com/ali-yousefipour/SanadYar/actions/runs/50177272373) با core، Windows build/CTest 5/5، portable CLI/OCR، مسیر Unicode، GUI lifecycle و artifact موفق شد. Portable ZIP و checksum manifest نیز دانلود و تطبیق داده شدند.
-- این به‌روزرسانی مستندات را commit/push کن، exact-head CI آن را بررسی کن، سپس PR #5 را ادغام و Preview روی main را verify کن. Stable را منتشر نکن؛ ارزیابی میدانی، GUI دستی/بصری، نصب پاک Windows 10/11 و تست stress محدودیت منابع باقی‌اند.
+- PR #5 تجمیعی Stage 02 با commit `16e5f95bd03b0f34a12e1962baba05ec961de4cd` در main ادغام شده است. Run #40 روی head نهایی PR `db8af0467e2d8d2fa1f97268d7f715b5785339e4` و artifact آن موفق و checksum-verified شد.
+- Run #41 روی main موفق شد و Preview مرحلهٔ دوم `v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd` منتشر شد. Asset دانلود و SHA-256 آن با manifest تطبیق داده شد؛ جزئیات در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
+- موارد باقی‌مانده پیش از stable: ارزیابی میدانی مستقل، بازبینی تعاملی/بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM.
 - worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
 
 # مأموریت Codex
