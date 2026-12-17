@@ -1,3 +1,10 @@
+# وضعیت فعلی — 2026-12-18
+
+- Stage 01 روی main و Preview منتشر شده؛ commit و tag دقیق در `PROJECT_STATUS.md` و hash asset در `TEST_REPORT.md` ثبت شده‌اند.
+- PR #5 تجمیعی Stage 02 باز و Draft است. head فعلی PR شامل محدودیت‌های قبلی است؛ worker ویندوز، پروتکل IPC، SIFT/RANSAC copy-move، fixtureهای synthetic، مستندات جدید و وابستگی OpenCV calib3d هنوز فقط در working tree محلی‌اند و CI نشده‌اند.
+- گام بعد: بازبینی سورس/`git diff --check`، commit و push به PR #5، سپس انتظار برای core و Windows CTest/Portable CI. هیچ Preview یا ادغامی برای Stage 02 را پیش از موفقیت head دقیق انجام نده.
+- worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
+
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
 به عنوان تیم C++20، OpenCV، Win32، PDF/OCR، جرم‌شناسی دیجیتال، ML، QA و DevSecOps عمل کن. از آخرین کد ادامه بده، نه بازنویسی. P0 تا P6 نقشه راه را به ترتیب اجرا کن؛ ابتدا بیلد و انتشار پیش‌نمایش را تکمیل کن و سپس موتورهای پیشرفته، امنیت، OCR، AI و UX را تکمیل کن.

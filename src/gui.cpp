@@ -9,6 +9,7 @@
 #include <string>
 #include <stdexcept>
 #include <iterator>
+#include "worker_windows.hpp"
 namespace {
 constexpr int OPEN=100,SAVE=101,PAGE=102,OVERLAY=103;
 constexpr UINT DONE=WM_APP+1,PROGRESS=WM_APP+2;
@@ -39,7 +40,7 @@ void start(HWND w){
   try{
    struct Apartment {Apartment(){winrt::init_apartment();}~Apartment(){winrt::uninit_apartment();}} apartment;
    sy::AnalysisControl control{token,[w](unsigned completed,unsigned total){PostMessageW(w,PROGRESS,WPARAM(completed),LPARAM(total));}};
-   o->doc=std::make_unique<sy::Document>(sy::inspect(path,appdir()/L"tessdata",{},control));
+   o->doc=std::make_unique<sy::Document>(sy::inspectIsolated(path,appdir()/L"tessdata",{},control));
   }
   catch(const sy::AnalysisCancelled&){o->error=L"تحلیل لغو شد؛ نتیجه ناقص ذخیره نمی‌شود." ;}
   catch(const winrt::hresult_error& e){o->error=e.message().c_str();}

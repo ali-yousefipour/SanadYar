@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "copy_move.hpp"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -114,7 +115,7 @@ void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,c
  control.checkpoint();budget.consume(bgr.cols,bgr.rows);
  auto image=rgb(bgr);Image roundtrip;const Image* jp=nullptr;
  if(jpeg){std::vector<uint8_t> bytes;if(cv::imencode(".jpg",bgr,bytes,{cv::IMWRITE_JPEG_QUALITY,90})){roundtrip=rgb(decode(bytes));jp=&roundtrip;}}
- control.checkpoint();auto p=analyze(image,jp);control.checkpoint();
+ control.checkpoint();auto p=analyze(image,jp);analyzeCopyMoveSift(bgr,p);control.checkpoint();
  if(net){
   // Optional externally validated patch classifier: RGB float [0,1], NCHW 1x3x128x128,
   // one scalar sigmoid output. No model is bundled or implied.

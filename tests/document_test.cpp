@@ -12,6 +12,7 @@
 #include <iterator>
 #ifdef _WIN32
 #include <winrt/base.h>
+#include "worker_windows.hpp"
 #endif
 #define CHECK(x) do {if(!(x))throw std::runtime_error(#x);}while(false)
 int main(){
@@ -37,6 +38,15 @@ int main(){
  sy::AnalysisControl imageControl{{},[&](unsigned n,unsigned total){imageProgress.emplace_back(n,total);}};
  auto ud=sy::inspect(unicodeInput,{},{},imageControl);CHECK(ud.hash==sy::sha256(encoded));CHECK(ud.pages.size()==1);
  CHECK(imageProgress.size()==2&&imageProgress[0].first==0&&imageProgress[1].first==1&&imageProgress[1].second==1);
+#ifdef _WIN32
+ auto isolated=sy::inspectIsolated(unicodeInput);CHECK(isolated.hash==ud.hash);CHECK(isolated.pages.size()==ud.pages.size());
+ CHECK(isolated.previews.size()==ud.previews.size()&&isolated.previews[0].rgb==ud.previews[0].rgb);
+ std::stop_source workerStop;
+ sy::AnalysisControl workerControl{workerStop.get_token(),[&](unsigned completed,unsigned){if(completed==0)workerStop.request_stop();}};
+ bool workerCancelled=false;
+ try{(void)sy::inspectIsolated(unicodeInput,{},{},workerControl);}catch(const sy::AnalysisCancelled&){workerCancelled=true;}
+ CHECK(workerCancelled);
+#endif
  std::stop_source preCancelled;preCancelled.request_stop();
  bool cancelled=false;
  try{sy::inspect(base/"nonexistent.png",{},{},sy::AnalysisControl{preCancelled.get_token(),{}});}catch(const sy::AnalysisCancelled&){cancelled=true;}CHECK(cancelled);

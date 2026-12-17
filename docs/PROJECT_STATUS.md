@@ -1,19 +1,20 @@
-# وضعیت سندیار — 2026-12-17
-## شواهد مرحله 01
-- PR #1 / SHA 6905937228b46c54d6200a139cd6c6098bb5954a: MSVC Release موفق؛ CTest 2/2 (forensic_core و document_integration) موفق. بسته‌بندی شکست خورد؛ انتخاب پوشه alias با نام v143 به جای پوشه عددی redistributable. Run 50021423854.
-- PR #2 / SHA cd111e4683897c241e2eeebe2052aa966563777a: MSVC Release و CTest 2/2 موفق؛ همان شکست CRT در Run 50027381442.
-- اصلاح CRT و cache: 755a24eda2c9e4ef021d2e438e9c8dc72adece57؛ این کامیت به علت اشکال جایگزینی رشته در YAML شکست خورد. نسخه اصلاح‌شده 43b48b3d3b8827cb7fd3ef4520274bf32ab89aa5 اجراهای 50034812266 (push) و 50034827237 (PR) را آغاز کرد. در آخرین بررسی core موفق، windows در جریان بود.
-- PR #2 اکنون مقصد main دارد و جایگزین مسیر اولیه ناموفق است؛ PR #1 هنوز باز است.
-- 390ad560aacc275b0e22fba5d3e0f427f65e5030 روی main: workflow ارتقای مقید به SHA و run اصلاح‌شده؛ کنترل core، windows، artifact و SHA256 پیش از ادغام؛ انتشار فقط پس از build مستقل main. این مسیر هنوز اجرا و اعتبارسنجی نشده است.
-## توسعه مستقل مرحله 02
-- PR #3: a25bca1a4fbb624d40fddf02ebedb707e9ec680a ذخیره اتمیک گزارش بدون جایگزینی فایل موجود؛ 6a1e491e6bc014b319fe74e425c5515a37373f3c آزمون نویسندگان همزمان، پوشه موجود و پاکسازی.
-- آزمون محلی تابع POSIX به صورت جداشده با g++ C++20/OpenSSL: 50 مسابقه دو نویسنده با payload یک MiB، تطابق کامل نتیجه، رد پوشه و symlink شکسته و پاکسازی موفق. این آزمون جایگزین کامپایل کامل برنامه یا آزمون Windows نیست.
-- CI شاخه امنیت: Run 50035205244؛ نتیجه نهایی هنوز تایید نشده است.
-## محدودیت‌ها
-Preview منتشرشده تایید نشده؛ آزمون GUI بصری و Windows 10/11 تمیز، Worker ایزوله، محدودیت سخت RAM/CPU/زمان، مدل معتبر و ارزیابی علمی مستقل هنوز تکمیل نشده‌اند.
-## پیوندها
-- https://github.com/ali-yousefipour/SanadYar/pull/2
-- https://github.com/ali-yousefipour/SanadYar/pull/3
-- https://github.com/ali-yousefipour/SanadYar/actions/runs/50034812266
-- https://github.com/ali-yousefipour/SanadYar/actions/runs/50035205244
-- https://github.com/ali-yousefipour/SanadYar/releases
+# وضعیت سندیار — 2026-12-18
+
+## Stage 01 — Preview منتشرشده
+
+- PR #1 و PR #2 بسته و ادغام شده‌اند؛ ادغام PR #2 در main با commit `2131405691ab607ae2dcf92de74adbb95d3fb4c4` انجام شد.
+- [Run #32](https://github.com/ali-yousefipour/SanadYar/actions/runs/50154224135) روی همین commit با موفقیت کامل شد: core، Windows build/CTest، بسته‌بندی، آزمون OCR فارسی در مسیر Unicode، بررسی SHA ورودی و چرخهٔ عمر پنجرهٔ بومی.
+- Preview `v0.1.0-preview.2131405691ab607ae2dcf92de74adbb95d3fb4c4` منتشر و target آن با همان commit تطبیق داده شد.
+- ZIP منتشرشده دانلود و با manifest تطبیق داده شد: 21,943,536 bytes، SHA-256 برابر `e31eca23b0fbfa2323e66d3383068762efb3602823b176ebe46a22c39ce54eb8`. بسته شامل GUI، CLI، DLLها، مجوزها و `eng`/`fas` tessdata است.
+- Preview از Stage 01 است و worker مرحلهٔ دوم را ندارد. انتخاب دستی فایل/ذخیرهٔ گزارش در GUI و نصب پاک Windows 10/11 هنوز تأیید نشده‌اند.
+
+## Stage 02 — شاخهٔ توسعه
+
+- PR #5 پیش‌نویس و باز است. head ثبت‌شدهٔ آن `b0ef84e5b9b226e7fe3a8948341ed52b23938502` است؛ [Run #33](https://github.com/ali-yousefipour/SanadYar/actions/runs/50155970552) مربوط به همین head است، core را گذرانده و هنگام به‌روزرسانی مستندات Windows CMake را اجرا می‌کند.
+- شاخهٔ محلی `feat/stage02-hardening-20261218` اکنون worker ویندوز، پروتکل IPC محدود، سقف‌های Job Object، آزمون protocol و worker/cancel، و موتور نسخهٔ اولیهٔ SIFT/RANSAC برای copy-move با fixture مثبت/منفی را هم دارد؛ این تغییرات هنوز commit/push و توسط CI تأیید نشده‌اند.
+- CMake/MSVC روی این workstation موجود نیست؛ تا اجرای CI جدید، نتیجهٔ build برای worker نامعلوم است.
+- Worker با همان توکن کاربر اجرا می‌شود و sandbox دسترسی فایل یا شبکه نیست. Fuzz کامل decoderها، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی مستقل باقی مانده‌اند.
+
+## گام بعدی
+
+Push تغییرات Stage 02 به PR #5، بررسی run جدید، رفع خطاهای واقعی و ادغام فقط پس از موفقیت core و Windows. PRهای #3 و #4 پس از تثبیت PR تجمیعی به‌عنوان کار superseded بسته شوند. Stable مجاز نیست.

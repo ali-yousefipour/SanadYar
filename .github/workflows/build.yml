@@ -78,7 +78,7 @@ jobs:
             if (!(Test-Path -LiteralPath (Join-Path $crtDir $name))) { throw "Required CRT DLL missing: $name" }
           }
           Get-ChildItem -LiteralPath $crtDir -Filter '*.dll' -File | Copy-Item -Destination dist/
-          if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe)) { throw 'Missing executable' }
+          if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe) -or !(Test-Path dist/SanadYar-worker.exe)) { throw 'Missing executable or isolated analysis worker' }
           # Generate a PNG fixture with Windows System.Drawing; exercise packaged executable and OCR.
           Add-Type -AssemblyName System.Drawing
           $bmp = [System.Drawing.Bitmap]::new(900,240)
