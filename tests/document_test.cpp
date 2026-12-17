@@ -33,7 +33,16 @@ int main(){
  auto unicodeInput=unicode/fs::path(u8"تصویر آزمایشی.png");
  std::vector<unsigned char> encoded;CHECK(cv::imencode(".png",im,encoded));
  {std::ofstream f(unicodeInput,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(encoded.data()),static_cast<std::streamsize>(encoded.size()))));}
- auto ud=sy::inspect(unicodeInput);CHECK(ud.hash==sy::sha256(encoded));CHECK(ud.pages.size()==1);
+ std::vector<std::pair<unsigned,unsigned>> imageProgress;
+ sy::AnalysisControl imageControl{{},[&](unsigned n,unsigned total){imageProgress.emplace_back(n,total);}};
+ auto ud=sy::inspect(unicodeInput,{},{},imageControl);CHECK(ud.hash==sy::sha256(encoded));CHECK(ud.pages.size()==1);
+ CHECK(imageProgress.size()==2&&imageProgress[0].first==0&&imageProgress[1].first==1&&imageProgress[1].second==1);
+ std::stop_source preCancelled;preCancelled.request_stop();
+ bool cancelled=false;
+ try{sy::inspect(base/"nonexistent.png",{},{},sy::AnalysisControl{preCancelled.get_token(),{}});}catch(const sy::AnalysisCancelled&){cancelled=true;}CHECK(cancelled);
+ cv::Mat narrow(12000,1,CV_8UC3,cv::Scalar(230,230,230));
+ auto narrowPath=base/"narrow.png";CHECK(cv::imwrite(narrowPath.string(),narrow));
+ auto narrowDoc=sy::inspect(narrowPath);CHECK(narrowDoc.previews[0].w==1&&narrowDoc.previews[0].h==1200);
  auto unicodeReport=unicode/fs::path(u8"گزارش.html");fs::remove(unicodeReport);
  sy::saveReport(unicodeReport,sy::report(ud));CHECK(fs::file_size(unicodeReport)>0);
  CHECK(sy::inspect(unicodeInput).hash==ud.hash);
@@ -64,7 +73,12 @@ int main(){
  for(size_t k=0;k<obj.size();++k){offsets.push_back(pdf.size());pdf+=std::to_string(k+1)+" 0 obj\n"+obj[k]+"\nendobj\n";}
  auto xref=pdf.size();pdf+="xref\n0 "+std::to_string(offsets.size())+"\n0000000000 65535 f \n";for(size_t k=1;k<offsets.size();++k){auto n=std::to_string(offsets[k]);pdf+=std::string(10-n.size(),'0')+n+" 00000 n \n";}
  pdf+="trailer\n<< /Size "+std::to_string(offsets.size())+" /Root 1 0 R >>\nstartxref\n"+std::to_string(xref)+"\n%%EOF\n";
- auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));winrt::uninit_apartment();
+ auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));std::stop_source stopPdf;std::vector<unsigned> completed;
+ sy::AnalysisControl pdfControl{stopPdf.get_token(),[&](unsigned n,unsigned total){CHECK(total==2);completed.push_back(n);if(n==1)stopPdf.request_stop();}};
+ cancelled=false;try{sy::inspect(valid,{},{},pdfControl);}catch(const sy::AnalysisCancelled&){cancelled=true;}
+ CHECK(cancelled&&completed.size()==2&&completed[0]==0&&completed[1]==1);
+ CHECK(sy::inspect(valid).hash==pd.hash);
+ winrt::uninit_apartment();
 #endif
  fs::remove_all(base);std::cout<<"document integration checks passed\n";
 }
