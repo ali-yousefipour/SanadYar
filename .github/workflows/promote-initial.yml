@@ -1,0 +1,51 @@
+name: Promote verified initial SanadYar preview
+on:
+  workflow_run:
+    workflows: ["Build and verify Windows Portable"]
+    types: [completed]
+    branches: [feat/forensics-v0.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  promote:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == '6905937228b46c54d6200a139cd6c6098bb5954a' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sanadyar-initial-preview-promotion
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EXPECTED_SHA: 6905937228b46c54d6200a139cd6c6098bb5954a
+      RUN_ID: "50021423854"
+    steps:
+      - name: Verify the exact approved build, then merge and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+          jq -e --arg sha "$EXPECTED_SHA" --arg repo "$GH_REPO" '.head_sha == $sha and .head_repository.full_name == $repo and .head_branch == "feat/forensics-v0.1" and .event == "push" and .status == "completed" and .conclusion == "success"' <<<"$run" >/dev/null
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs")"
+          jq -e 'any(.jobs[]; .name == "core" and .conclusion == "success") and any(.jobs[]; .name == "windows" and .conclusion == "success")' <<<"$jobs" >/dev/null
+          pr="$(gh pr view 1 --json state,headRefOid,headRefName,baseRefName,isDraft,mergeCommit)"
+          jq -e --arg sha "$EXPECTED_SHA" '.headRefOid == $sha and .headRefName == "feat/forensics-v0.1" and .baseRefName == "main" and (.state == "OPEN" or .state == "MERGED")' <<<"$pr" >/dev/null
+          gh run download "$RUN_ID" --name SanadYar-Windows-x64-Portable --dir package
+          (cd package && sha256sum -c SHA256SUMS.txt)
+          if [[ "$(jq -r .state <<<"$pr")" == OPEN ]]; then
+            if [[ "$(jq -r .isDraft <<<"$pr")" == true ]]; then gh pr ready 1; fi
+            gh pr merge 1 --merge --match-head-commit "$EXPECTED_SHA"
+          fi
+          merged="$(gh pr view 1 --json state,mergeCommit)"
+          jq -e '.state == "MERGED" and .mergeCommit.oid != null' <<<"$merged" >/dev/null
+          target="$(jq -r .mergeCommit.oid <<<"$merged")"
+          tag=v0.1.0-preview.1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite assets."
+          else
+            gh release create "$tag" package/SanadYar-Windows-x64-Portable.zip package/SHA256SUMS.txt --target "$target" --prerelease --title "SanadYar 0.1.0 Preview" --notes "Verified Windows build and engineering tests. Experimental forensic indicators, no validated AI model bundled and no field accuracy claims."
+          fi
