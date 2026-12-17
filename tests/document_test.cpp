@@ -6,6 +6,10 @@
 #include <stdexcept>
 #include <vector>
 #include <cstdint>
+#include <atomic>
+#include <barrier>
+#include <thread>
+#include <iterator>
 #ifdef _WIN32
 #include <winrt/base.h>
 #endif
@@ -39,6 +43,18 @@ int main(){
  auto hugePath=base/"oversized.png";
  {std::ofstream f(hugePath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(huge.data()),static_cast<std::streamsize>(huge.size()))));}
  refused=false;try{sy::inspect(hugePath);}catch(const std::runtime_error& e){refused=std::string(e.what()).find("dimensions exceed")!=std::string::npos;}CHECK(refused);
+ // Concurrent publishers must never truncate or replace one another's report.
+ auto contested=unicode/fs::path(u8"گزارش همزمان.html");fs::remove(contested);
+ const std::string payloadA(1024*1024,'A'),payloadB(1024*1024,'B');
+ std::barrier start(2);std::atomic<int> successes{0};
+ auto publish=[&](const std::string& payload){start.arrive_and_wait();try{sy::saveReport(contested,payload);++successes;}catch(const std::runtime_error&){}};
+ std::thread first([&]{publish(payloadA);}),second([&]{publish(payloadB);});
+ first.join();second.join();CHECK(successes==1);
+ std::ifstream published(contested,std::ios::binary);std::string actual((std::istreambuf_iterator<char>(published)),std::istreambuf_iterator<char>());
+ CHECK(actual==payloadA||actual==payloadB);published.close();
+ auto occupied=unicode/"existing-directory";fs::create_directory(occupied);
+ refused=false;try{sy::saveReport(occupied,"replacement");}catch(const std::runtime_error&){refused=true;}CHECK(refused);CHECK(fs::is_directory(occupied));
+ for(const auto& entry:fs::directory_iterator(unicode))CHECK(!entry.path().filename().u8string().starts_with(u8".sanadyar-"));
  auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));CHECK(sy::inspect(j).format=="JPEG");
  auto bad=base/"bad.pdf";{std::ofstream f(bad);f<<"%PDF-invalid";}refused=false;try{sy::inspect(bad);}catch(...){refused=true;}CHECK(refused);
 #ifdef _WIN32
