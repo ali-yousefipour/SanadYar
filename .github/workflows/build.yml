@@ -35,12 +35,19 @@ jobs:
         with:
           path: vcpkg-cache
           key: windows-vcpkg-${{ runner.os }}-${{ steps.vcpkg.outputs.revision }}-${{ hashFiles('vcpkg.json') }}
-      - shell: pwsh
+      - name: Configure Windows build
+        shell: pwsh
         run: |
           cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build Windows Release
+        shell: pwsh
+        run: |
           cmake --build build --config Release --parallel 2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Run Windows CTest
+        shell: pwsh
+        run: |
           ctest --test-dir build -C Release --output-on-failure
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/cache/save@v4
@@ -78,7 +85,7 @@ jobs:
             if (!(Test-Path -LiteralPath (Join-Path $crtDir $name))) { throw "Required CRT DLL missing: $name" }
           }
           Get-ChildItem -LiteralPath $crtDir -Filter '*.dll' -File | Copy-Item -Destination dist/
-          if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe)) { throw 'Missing executable' }
+          if (!(Test-Path dist/SanadYar.exe) -or !(Test-Path dist/SanadYar-cli.exe) -or !(Test-Path dist/SanadYar-worker.exe)) { throw 'Missing executable or isolated analysis worker' }
           # Generate a PNG fixture with Windows System.Drawing; exercise packaged executable and OCR.
           Add-Type -AssemblyName System.Drawing
           $bmp = [System.Drawing.Bitmap]::new(900,240)

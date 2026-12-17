@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "copy_move.hpp"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -12,6 +13,18 @@
 #include <cctype>
 #include <sstream>
 #include <stdexcept>
+#include <openssl/rand.h>
+#include <array>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Data.Pdf.h>
@@ -53,7 +66,9 @@ void dimensions(uint64_t w,uint64_t h){
 void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr){
  auto u16=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<2)throw std::runtime_error("Truncated raster header");return le?b[k]|(uint32_t(b[k+1])<<8):(uint32_t(b[k])<<8)|b[k+1];};
  auto u32=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<4)throw std::runtime_error("Truncated raster header");return le?u16(k,true)|(u16(k+2,true)<<16):(u16(k)<<16)|u16(k+2);};
- if(b.size()>=24&&b[0]==137&&b[1]=='P'&&b[2]=='N'&&b[3]=='G'){
+ constexpr std::array<uint8_t,8> pngSignature{137,80,78,71,13,10,26,10};
+ if(b.size()>=24&&std::equal(pngSignature.begin(),pngSignature.end(),b.begin())){
+  if(u32(8)!=13||u32(12)!=0x49484452u)throw std::runtime_error("Invalid PNG IHDR");
   dimensions(u32(16),u32(20));return;
  }
  if(b.size()>=4&&b[0]==255&&b[1]==216){
@@ -65,9 +80,9 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
    if(m==0x01||(m>=0xd0&&m<=0xd7))continue;
    const size_t n=u16(i);if(n<2||n>b.size()-i)throw std::runtime_error("Truncated JPEG segment");
    if((m>=0xc0&&m<=0xcf)&&m!=0xc4&&m!=0xc8&&m!=0xcc){
-    if(n<8)throw std::runtime_error("Invalid JPEG frame");dimensions(u16(i+5),u16(i+3));found=true;
+    if(n<8||found)throw std::runtime_error("Invalid or multiple JPEG frame headers");dimensions(u16(i+5),u16(i+3));found=true;
    }
-   if(notes&&m==0xe1&&n>=8){
+   if(notes&&notes->size()<64&&m==0xe1&&n>=8){
     std::string app(reinterpret_cast<const char*>(b.data()+i+2),n-2);
     if(app.rfind("Exif",0)==0)notes->push_back("JPEG EXIF marker present; metadata is not authenticated.");
     if(app.find("http://ns.adobe.com/xap/1.0/")!=std::string::npos)notes->push_back("JPEG XMP marker present; metadata is not authenticated.");
@@ -84,7 +99,8 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
   if(count>4096||i>b.size()||size_t(count)*12>b.size()-i)throw std::runtime_error("Invalid TIFF directory");
   for(unsigned k=0;k<count;++k,i+=12){auto tag=u16(i,le),type=u16(i+2,le);if((tag==256||tag==257)&&u32(i+4,le)==1){
    auto v=type==3?u16(i+8,le):type==4?u32(i+8,le):0;
-   if(tag==256)w=v;else h=v;
+   if(tag==256){if(w||!v)throw std::runtime_error("Invalid TIFF width");w=v;}
+   else {if(h||!v)throw std::runtime_error("Invalid TIFF height");h=v;}
   }}dimensions(w,h);return;
  }
  // Only known headers are decoded, including the default WinRT PDF render JPEG/PNG.
@@ -92,17 +108,19 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
 }
 cv::Mat decode(const std::vector<uint8_t>& b){
  probe(b);auto m=cv::imdecode(b,cv::IMREAD_COLOR|cv::IMREAD_IGNORE_ORIENTATION);
- if(m.empty()||uint64_t(m.cols)*m.rows>24000000)throw std::runtime_error("Cannot decode image or exceeds 24 MP");return m;
+ if(m.empty())throw std::runtime_error("Cannot decode image");
+ dimensions(m.cols,m.rows);return m;
 }
-void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,cv::dnn::Net* net){
+void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,cv::dnn::Net* net,AnalysisBudget& budget,unsigned previewEdge,const AnalysisControl& control){
+ control.checkpoint();budget.consume(bgr.cols,bgr.rows);
  auto image=rgb(bgr);Image roundtrip;const Image* jp=nullptr;
  if(jpeg){std::vector<uint8_t> bytes;if(cv::imencode(".jpg",bgr,bytes,{cv::IMWRITE_JPEG_QUALITY,90})){roundtrip=rgb(decode(bytes));jp=&roundtrip;}}
- auto p=analyze(image,jp);
+ control.checkpoint();auto p=analyze(image,jp);analyzeCopyMoveSift(bgr,p);control.checkpoint();
  if(net){
   // Optional externally validated patch classifier: RGB float [0,1], NCHW 1x3x128x128,
   // one scalar sigmoid output. No model is bundled or implied.
   int count=0;for(int y=0;y+128<=bgr.rows&&count<4096;y+=128)for(int x=0;x+128<=bgr.cols&&count<4096;x+=128){
-   ++count;auto patch=bgr(cv::Rect(x,y,128,128));
+   control.checkpoint();++count;auto patch=bgr(cv::Rect(x,y,128,128));
    net->setInput(cv::dnn::blobFromImage(patch,1./255,cv::Size(128,128),cv::Scalar(),true,false));
    auto out=net->forward();if(out.total()!=1||out.type()!=CV_32F)throw std::runtime_error("Unsupported ONNX model output");
    float score=out.ptr<float>()[0];if(!std::isfinite(score)||score<0||score>1)throw std::runtime_error("Invalid model score");
@@ -111,33 +129,42 @@ void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,c
   p.notes.push_back("External model scores are uncalibrated unless independently validated; border patches may be omitted.");
  }
  d.pages.push_back(std::move(p));cv::Mat preview;
- double scale=std::min(1.,1200./std::max(bgr.cols,bgr.rows));
- cv::resize(bgr,preview,{},scale,scale,cv::INTER_AREA);d.previews.push_back(rgb(preview));
- if(ocr){ocr->SetImage(image.rgb.data(),image.w,image.h,3,image.w*3);ocr->SetSourceResolution(300);
-  std::unique_ptr<char[]> text(ocr->GetUTF8Text());d.ocr.emplace_back(text?text.get():"");ocr->Clear();
+ double scale=std::min(1.,double(previewEdge)/std::max(bgr.cols,bgr.rows));
+ cv::resize(bgr,preview,cv::Size(std::max(1,int(bgr.cols*scale)),std::max(1,int(bgr.rows*scale))),0,0,cv::INTER_AREA);d.previews.push_back(rgb(preview));
+ control.checkpoint();if(ocr){ocr->SetImage(image.rgb.data(),image.w,image.h,3,image.w*3);ocr->SetSourceResolution(300);
+  std::unique_ptr<char[]> text(ocr->GetUTF8Text());
+  constexpr size_t maxText=1024*1024;size_t length=0;
+  if(text)while(length<maxText&&text[length])++length;
+  if(length==maxText){while(length&&(static_cast<unsigned char>(text[length])&0xc0)==0x80)--length;d.pages.back().notes.push_back("OCR output truncated at 1 MiB per page.");}
+  d.ocr.emplace_back(text?std::string(text.get(),length):std::string{});ocr->Clear();
  }else d.ocr.emplace_back();
 }
 #ifdef _WIN32
-void pdfPages(Document& d,const std::vector<uint8_t>& bytes,tesseract::TessBaseAPI* ocr,cv::dnn::Net* net){
+void pdfPages(Document& d,const std::vector<uint8_t>& bytes,tesseract::TessBaseAPI* ocr,cv::dnn::Net* net,AnalysisBudget& budget,const AnalysisControl& control){
+ control.checkpoint();
  using namespace winrt;using namespace Windows::Storage::Streams;using namespace Windows::Data::Pdf;
  InMemoryRandomAccessStream input;DataWriter writer(input);writer.WriteBytes(array_view<const uint8_t>(bytes.data(),bytes.data()+bytes.size()));writer.StoreAsync().get();writer.FlushAsync().get();writer.DetachStream();input.Seek(0);
  auto doc=PdfDocument::LoadFromStreamAsync(input).get();
- if(!doc.PageCount()||doc.PageCount()>50)throw std::runtime_error("PDF page limit: 1 to 50");
- for(uint32_t i=0;i<doc.PageCount();++i){
-  auto pg=doc.GetPage(i);auto sz=pg.Size();if(sz.Width<=0||sz.Height<=0)throw std::runtime_error("Invalid PDF page geometry");
+ const auto total=doc.PageCount();const auto edge=AnalysisBudget::previewEdge(total);
+ control.notify(0,total);
+ for(uint32_t i=0;i<total;++i){
+  control.checkpoint();auto pg=doc.GetPage(i);auto sz=pg.Size();
+  if(!std::isfinite(sz.Width)||!std::isfinite(sz.Height)||sz.Width<=0||sz.Height<=0)throw std::runtime_error("Invalid PDF page geometry");
   double scale=std::min(3508./std::max(sz.Width,sz.Height),3.125);
-  PdfPageRenderOptions opt;opt.BitmapEncoderId(Windows::Graphics::Imaging::BitmapEncoder::PngEncoderId());opt.DestinationWidth(std::max(1u,uint32_t(sz.Width*scale)));opt.DestinationHeight(std::max(1u,uint32_t(sz.Height*scale)));
+  const auto width=std::max(1u,uint32_t(sz.Width*scale)),height=std::max(1u,uint32_t(sz.Height*scale));
+  budget.ensure(width,height);
+  PdfPageRenderOptions opt;opt.BitmapEncoderId(Windows::Graphics::Imaging::BitmapEncoder::PngEncoderId());opt.DestinationWidth(width);opt.DestinationHeight(height);
   InMemoryRandomAccessStream output;pg.RenderToStreamAsync(output,opt).get();output.Seek(0);
   if(!output.Size()||output.Size()>64*1024*1024)throw std::runtime_error("Rendered PDF page size exceeded");
   DataReader reader(output);auto len=uint32_t(output.Size());if(reader.LoadAsync(len).get()!=len)throw std::runtime_error("PDF rendering read failed");
-  std::vector<uint8_t> b(len);reader.ReadBytes(array_view<uint8_t>(b.data(),b.data()+b.size()));page(d,decode(b),false,ocr,net);pg.Close();
+  std::vector<uint8_t> b(len);reader.ReadBytes(array_view<uint8_t>(b.data(),b.data()+b.size()));control.checkpoint();page(d,decode(b),false,ocr,net,budget,edge,control);pg.Close();control.notify(i+1,total);
  }
  d.notes.push_back("PDF pages rendered at up to 300 DPI / 3508px. Pixel findings refer to rendered pages, not original embedded image pixels.");
 }
 #endif
 }
-Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& model){
- auto bytes=read(path,64*1024*1024);Document d;d.hash=sha256(bytes);
+Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& model,const AnalysisControl& control){
+ control.checkpoint();auto bytes=read(path,64*1024*1024);Document d;d.hash=sha256(bytes);AnalysisBudget budget;control.checkpoint();
  std::unique_ptr<tesseract::TessBaseAPI> ocr;
  if(!tessdata.empty()){ocr=std::make_unique<tesseract::TessBaseAPI>();auto dir=u8(tessdata);
   // Require both languages, never silently report that Farsi was used when it was unavailable.
@@ -151,13 +178,15 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
  bool png=bytes.size()>=8&&bytes[0]==137&&bytes[1]=='P'&&bytes[2]=='N'&&bytes[3]=='G';
  bool tiff=bytes.size()>=4&&((bytes[0]=='I'&&bytes[1]=='I'&&bytes[2]==42&&bytes[3]==0)||(bytes[0]=='M'&&bytes[1]=='M'&&bytes[2]==0&&bytes[3]==42));
  if(pdf){
-  d.format="PDF";QPDF q;q.processMemoryFile("input",reinterpret_cast<const char*>(bytes.data()),bytes.size());
+  control.checkpoint();d.format="PDF";QPDF q;q.processMemoryFile("input",reinterpret_cast<const char*>(bytes.data()),bytes.size());
+  if(q.isEncrypted())throw std::runtime_error("Encrypted PDF is not supported; provide an authorized decrypted copy");
+  control.checkpoint();
   auto info=q.getTrailer().getKey("/Info");
   if(info.isDictionary())for(auto key:{"/Creator","/Producer","/CreationDate","/ModDate"}){auto v=info.getKey(key);if(v.isString())d.notes.push_back(std::string("PDF metadata ")+key+": "+v.getUTF8Value());}
   auto root=q.getRoot();if(root.hasKey("/AcroForm"))d.notes.push_back("PDF contains an AcroForm. Digital signatures are not cryptographically validated by this version.");
   if(q.getWarnings().size())d.notes.push_back("PDF parser emitted structural warnings; not proof of tampering.");
 #ifdef _WIN32
-  pdfPages(d,bytes,ocr.get(),net.get());
+  pdfPages(d,bytes,ocr.get(),net.get(),budget,control);
 #else
   throw std::runtime_error("PDF rasterization is supported on Windows only");
 #endif
@@ -166,9 +195,9 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
   // OpenCV extracts raster, not EXIF. Do not treat absence of metadata as clean.
   d.notes.push_back("Image metadata not authenticated; EXIF history is not analyzed. Alpha and high bit depth are converted to 8-bit RGB.");
   probe(bytes,&d.notes);
-  page(d,decode(bytes),jpeg,ocr.get(),net.get());
+  control.notify(0,1);page(d,decode(bytes),jpeg,ocr.get(),net.get(),budget,AnalysisBudget::previewEdge(1),control);control.notify(1,1);
  }else throw std::runtime_error("Unsupported input format (use PDF, JPEG, PNG or TIFF)");
- return d;
+ control.checkpoint();return d;
 }
 std::string report(const Document& d){
  std::ostringstream s;s<<"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>گزارش سندیار</title><style>body{font-family:Tahoma,sans-serif;margin:32px;line-height:1.75;color:#222}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px}code{overflow-wrap:anywhere;direction:ltr;display:block}pre{white-space:pre-wrap}</style><h1>گزارش تحلیل سندیار</h1><p>نتیجه نشانگرهای فنی است و اصالت یا جعل را اثبات نمی‌کند.</p><p>SHA-256: <code>"<<escape(d.hash)<<"</code></p><p>Format: "<<escape(d.format)<<"</p><ul>";
@@ -180,7 +209,58 @@ std::string report(const Document& d){
  }return s.str()+"</html>";
 }
 void saveReport(const fs::path& p,const std::string& content){
- if(fs::exists(p))throw std::runtime_error("Report already exists; choose a new file to preserve evidence");
- std::ofstream f(p,std::ios::binary);if(!f||!(f<<content))throw std::runtime_error("Report write failed");
+ // Publish only a fully written report, using a same-directory exclusive temporary
+ // file and an atomic no-replace operation. No check-then-truncate race.
+ if(p.filename().empty())throw std::runtime_error("Invalid report path");
+ std::array<unsigned char,16> random{};
+ if(RAND_bytes(random.data(),static_cast<int>(random.size()))!=1)throw std::runtime_error("Report temporary name generation failed");
+ std::string suffix=".sanadyar-";
+ constexpr char hex[]="0123456789abcdef";
+ for(auto c:random){suffix+=hex[c>>4];suffix+=hex[c&15];}
+ auto tmp=p.parent_path()/fs::path(suffix+".tmp");
+#ifdef _WIN32
+ HANDLE file=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+ if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Cannot create exclusive report temporary file");
+ try{
+  size_t offset=0;
+  while(offset<content.size()){
+   DWORD written=0;
+   const auto count=static_cast<DWORD>(std::min<size_t>(content.size()-offset,1024*1024));
+   if(!WriteFile(file,content.data()+offset,count,&written,nullptr)||written!=count)throw std::runtime_error("Report write failed");
+   offset+=written;
+  }
+  if(!FlushFileBuffers(file))throw std::runtime_error("Report flush failed");
+  const BOOL closed=CloseHandle(file);file=INVALID_HANDLE_VALUE;
+  if(!closed)throw std::runtime_error("Report close failed");
+  // MOVEFILE_REPLACE_EXISTING deliberately absent.
+  if(!MoveFileExW(tmp.c_str(),p.c_str(),MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Cannot publish report; destination may already exist");
+ }catch(...){
+  if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);
+  DeleteFileW(tmp.c_str());throw;
+ }
+#else
+ int fd=::open(tmp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+ if(fd<0)throw std::runtime_error("Cannot create exclusive report temporary file");
+ try{
+  size_t offset=0;
+  while(offset<content.size()){
+   const auto count=std::min<size_t>(content.size()-offset,1024*1024);
+   const auto n=::write(fd,content.data()+offset,count);
+   if(n<0&&errno==EINTR)continue;
+   if(n<=0)throw std::runtime_error("Report write failed");
+   offset+=static_cast<size_t>(n);
+  }
+  if(::fsync(fd)!=0)throw std::runtime_error("Report flush failed");
+  const int closed=::close(fd);fd=-1;
+  if(closed!=0)throw std::runtime_error("Report close failed");
+  // link fails if any destination entry exists, including a dangling symlink.
+  if(::link(tmp.c_str(),p.c_str())!=0)throw std::runtime_error("Cannot publish report; destination may already exist");
+ }catch(...){
+  if(fd>=0)::close(fd);
+  ::unlink(tmp.c_str());throw;
+ }
+ // A cleanup failure cannot undo a successfully published report.
+ ::unlink(tmp.c_str());
+#endif
 }
 }

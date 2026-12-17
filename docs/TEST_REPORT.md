@@ -1,32 +1,23 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
-## Stage 01 — شواهد تأییدشده
+## Stage 01 — main و Preview
 
-- کد برنامه در `01e80c9c23c553ab49e7767ef8e1dbb02398f437` است؛ `cd88a7a62142dc1f8d732a10e23b04a9d4ad7739` فقط گزارش آزمون را تغییر داد.
-- [Run شمارهٔ 28](https://github.com/ali-yousefipour/SanadYar/actions/runs/50152148383) برای head `cd88a7a` کامل و موفق شد: jobهای `core` و `windows`، CTest، بسته‌بندی Portable، استخراج در مسیر فارسی، OCR انگلیسی و فارسی، و چرخهٔ عمر پنجرهٔ بومی. job انتشار روی شاخهٔ feature طبق شرط workflow اجرا نشد.
-- [Run شمارهٔ 29](https://github.com/ali-yousefipour/SanadYar/actions/runs/50152164311) از نوع `pull_request`، job `core` را موفق گذراند؛ job `windows` هنگام ثبت این گزارش هنوز در مرحلهٔ CMake است. نتیجهٔ run 29 نهایی نیست.
-- Artifact شمارهٔ `17162820109` از run 28 دانلود و استخراج شد. SHA-256 فایل Portable برابر `d02e1e47475e9bb5c8bd5d97fd6ce331efcf395299730b356c603670d61f8d1d` و اندازهٔ آن 21,943,574 بایت است؛ هش با `SHA256SUMS.txt` تطبیق دارد. ZIP بسته شامل GUI، CLI، DLLهای لازم، داده‌های `eng` و `fas` و فایل‌های مجوز است.
-- CLI همین بسته در مسیر Unicode محلی، تصویر مصنوعی فارسی را خواند و OCR برابر «سلام ایران» داد. SHA-256 ورودی آزمایشی `79f13d1606238f5078464f58a151750dcf890eb70d37ad88aef0e0b37ed8d8c0` بود؛ گزارش همان هش ورودی را ثبت کرد.
-- پنجرهٔ Win32 روی این رایانه باز و از نظر بصری مشاهده شد. انتخاب فایل و ذخیرهٔ گزارش در آزمون دستی رابط تأیید نشده است. CI آزمون خودکار چرخهٔ عمر پنجره را انجام داده است.
-- PR #2 هنوز Draft و ادغام‌نشده است. Preview Release هنوز منتشر نشده است.
+- PR #1 و PR #2 ادغام شده‌اند. main روی `2131405691ab607ae2dcf92de74adbb95d3fb4c4` است.
+- [Run #32](https://github.com/ali-yousefipour/SanadYar/actions/runs/50154224135) موفق شد: core CTest، Windows Release/CTest، ساخت Portable، اجرای CLI روی بستهٔ استخراج‌شده در مسیر فارسی، OCR فارسی، تطبیق SHA-256 ورودی و اجرای/بستن پنجرهٔ Win32. job انتشار هم موفق شد.
+- [Preview Release](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.2131405691ab607ae2dcf92de74adbb95d3fb4c4) به tag و commit دقیق main اشاره می‌کند.
+- ZIP منتشرشده دانلود و استخراج شد؛ SHA-256 محلی `e31eca23b0fbfa2323e66d3383068762efb3602823b176ebe46a22c39ce54eb8` با `SHA256SUMS.txt` برابر است. اندازه 21,943,536 بایت.
+- artifact مربوط به run #30 برای head نهایی PR #2 نیز پیش‌تر دانلود و بررسی شد؛ ZIP آن 21,943,576 بایت و SHA-256 آن `72f49aecf372224ffdcb79fdc4630cecaf9141a838e23d6e67fad13d9a6a3f14` بود. بستهٔ منتشرشدهٔ main artifact جداگانه است و hash آن بالا ثبت شده.
 
-## محدودیت شواهد
+## Stage 02 — وضعیت آزمون
 
-- OCR مصنوعی و fixtureهای مهندسی، سنجش دقت میدانی یا اثبات جعل نیستند.
-- آزمون روی نصب تمیز Windows 10 و Windows 11 انجام نشده است.
-- مدل کارشناسی معتبر، دادهٔ مستقل دارای مجوز، ارزیابی علمی و ممیزی جامع امنیتی برای انتشار پایدار موجود نیست.
-- جداسازی در Worker Process، محدودیت سخت RAM/CPU/زمان، fuzzing کامل decoderها و sanitizers برای کل برنامه هنوز لازم‌اند.
+- [Run #38](https://github.com/ali-yousefipour/SanadYar/actions/runs/50177272373), commit `1701b688ae21286f13a5022dabf5fd3de963a34b`: core موفق؛ Windows Release build موفق؛ CTest برابر 5/5: `forensic_core`, `analysis_control`, `document_integration`, `copy_move_sift_synthetic`, `worker_protocol`.
+- Portable CLI smoke موفق شد و OCR انگلیسی `TEST` را خواند. بستهٔ استخراج‌شده در مسیر Unicode، OCR فارسی را خواند و SHA-256 ورودی را در گزارش ثبت کرد. GUI بومی پنجره ساخت و clean close شد.
+- Portable ZIP از artifact دانلود شد: 23,773,472 بایت، SHA-256 `b5efeda0cc5ed69dbb0ad5a57e29f7abe7698f1d4b1f01af9f97ed4074a6d3db` با `SHA256SUMS.txt` برابر شد. ZIP شامل GUI/CLI/worker، DLLها، مجوزها و `eng`/`fas` tessdata است.
+- Run #36 روی commit قبلی `c4c4440` همین CTestها را پاس کرد اما packaged CLI با ورودی نسبی شکست خورد. commit `1701b68` آن را با مطلق‌سازی مسیرهای ورودی/tessdata/model رفع کرد؛ مسیر نسبی Unicode در CTest و smoke CLI بسته در run #38 موفق‌اند.
+- CMake/MSVC محلی در دسترس نیست؛ build با Windows CI انجام شد.
 
-## Gateهای انتشار
+## آزمون‌های دستی/ارزیابی‌نشده
 
-1. ادغام PR #2 با head آزموده‌شده و انتظار برای workflow روی `main`.
-2. بررسی اینکه tag و Preview Release به SHA دقیق build روی `main` اشاره کنند.
-3. دانلود asset انتشار و تطبیق SHA-256 آن با manifest منتشرشده.
-4. stable تا تکمیل آزمون‌های امنیتی و ارزیابی مستقل منتشر نشود.
-
-## پیوندها
-
-- [PR #1](https://github.com/ali-yousefipour/SanadYar/pull/1)
-- [PR #2](https://github.com/ali-yousefipour/SanadYar/pull/2)
-- [Actions](https://github.com/ali-yousefipour/SanadYar/actions)
-- [Releases](https://github.com/ali-yousefipour/SanadYar/releases)
+- در Preview منتشرشده، انتخاب فایل و ذخیره گزارش از طریق UI دستی بررسی نشده است؛ workflow فقط lifecycle پنجره را تأیید کرده.
+- انتخاب/ذخیرهٔ دستی و بازبینی بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف منابع worker، fuzz کامل decoder، sanitizer کل برنامه، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
+- fixtureهای مصنوعی و OCR آزمایشی اثبات جعل یا دقت کارشناسی نیستند. Preview stable نیست.

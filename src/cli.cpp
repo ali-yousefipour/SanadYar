@@ -3,6 +3,7 @@
 #ifdef _WIN32
 #include <winrt/base.h>
 #include <windows.h>
+#include "worker_windows.hpp"
 #endif
 namespace fs=std::filesystem;
 int run(const std::vector<fs::path>& args){
@@ -10,7 +11,12 @@ int run(const std::vector<fs::path>& args){
  try {
   auto tess=args.size()>=4?args[3]:fs::absolute(args[0]).parent_path()/"tessdata";
   auto m=args.size()==5?args[4]:fs::path{};
-  auto d=sy::inspect(args[1],tess,m);
+  auto d=
+#ifdef _WIN32
+   sy::inspectIsolated(args[1],tess,m);
+#else
+   sy::inspect(args[1],tess,m);
+#endif
   sy::saveReport(args[2],sy::report(d));
   std::cout<<"SHA-256: "<<d.hash<<"\nPages: "<<d.pages.size()<<"\nReport written; inspect indicators, not a forgery verdict.\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
