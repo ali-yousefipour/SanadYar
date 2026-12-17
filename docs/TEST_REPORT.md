@@ -10,13 +10,14 @@
 
 ## Stage 02 — وضعیت آزمون
 
-- [Run #36](https://github.com/ali-yousefipour/SanadYar/actions/runs/50167443715), commit `c4c44408f9624927c1bbe8c3de8066832176daf9`: core موفق؛ Windows Release build و CTest موفق (5/5): `forensic_core`, `analysis_control`, `document_integration`, `copy_move_sift_synthetic`, `worker_protocol`.
-- همان run در مرحلهٔ ساخت portable CLI smoke شکست خورد: packaged CLI روی ورودی نسبی `fixture.png` پیغام `Cannot open input` داد. مرحلهٔ OCR فارسی/GUI و artifact به همین دلیل اجرا نشدند.
-- علت، باقی‌ماندن مسیرهای نسبی ورودی و tessdata در IPC بود، درحالی‌که worker با current directory متفاوت اجرا می‌شود. fix تبدیل ورودی/tessdata/model به مسیر مطلق و تست مسیر نسبی Unicode فعلاً محلی و منتظر CI است.
-- CMake/MSVC محلی در دسترس نیست؛ هیچ نتیجه‌ای برای fix جدید یا بستهٔ نهایی ادعا نمی‌شود.
+- [Run #38](https://github.com/ali-yousefipour/SanadYar/actions/runs/50177272373), commit `1701b688ae21286f13a5022dabf5fd3de963a34b`: core موفق؛ Windows Release build موفق؛ CTest برابر 5/5: `forensic_core`, `analysis_control`, `document_integration`, `copy_move_sift_synthetic`, `worker_protocol`.
+- Portable CLI smoke موفق شد و OCR انگلیسی `TEST` را خواند. بستهٔ استخراج‌شده در مسیر Unicode، OCR فارسی را خواند و SHA-256 ورودی را در گزارش ثبت کرد. GUI بومی پنجره ساخت و clean close شد.
+- Portable ZIP از artifact دانلود شد: 23,773,472 بایت، SHA-256 `b5efeda0cc5ed69dbb0ad5a57e29f7abe7698f1d4b1f01af9f97ed4074a6d3db` با `SHA256SUMS.txt` برابر شد. ZIP شامل GUI/CLI/worker، DLLها، مجوزها و `eng`/`fas` tessdata است.
+- Run #36 روی commit قبلی `c4c4440` همین CTestها را پاس کرد اما packaged CLI با ورودی نسبی شکست خورد. commit `1701b68` آن را با مطلق‌سازی مسیرهای ورودی/tessdata/model رفع کرد؛ مسیر نسبی Unicode در CTest و smoke CLI بسته در run #38 موفق‌اند.
+- CMake/MSVC محلی در دسترس نیست؛ build با Windows CI انجام شد.
 
 ## آزمون‌های دستی/ارزیابی‌نشده
 
 - در Preview منتشرشده، انتخاب فایل و ذخیره گزارش از طریق UI دستی بررسی نشده است؛ workflow فقط lifecycle پنجره را تأیید کرده.
-- بررسی کامل asset بسته، GUI تعاملی با انتخاب/ذخیرهٔ دستی، نصب پاک Windows 10/11، fuzz کامل decoder، sanitizer کل برنامه، محدودیت‌های worker جدید، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
+- انتخاب/ذخیرهٔ دستی و بازبینی بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف منابع worker، fuzz کامل decoder، sanitizer کل برنامه، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
 - fixtureهای مصنوعی و OCR آزمایشی اثبات جعل یا دقت کارشناسی نیستند. Preview stable نیست.

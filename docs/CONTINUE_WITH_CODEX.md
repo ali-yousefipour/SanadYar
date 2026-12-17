@@ -1,8 +1,8 @@
 # وضعیت فعلی — 2026-12-18
 
 - Stage 01 روی main و Preview منتشر شده؛ commit و tag دقیق در `PROJECT_STATUS.md` و hash asset در `TEST_REPORT.md` ثبت شده‌اند.
-- PR #5 تجمیعی Stage 02 باز و Draft است. head `c4c44408f9624927c1bbe8c3de8066832176daf9`، build و CTest ویندوز 5/5 پاس شدند؛ run #36 در portable CLI smoke با مسیر نسبی ورودی شکست خورد.
-- fix resolve مسیرهای نسبی در `inspectIsolated` و آزمون worker با ورودی نسبی Unicode اکنون محلی و commit‌نشده است. گام بعد: `git diff --check`، commit/push، سپس exact-head Windows/Portable CI را بررسی و خطاها را رفع کن. تا موفقیت run جدید، PR را merge یا Preview تازه منتشر نکن.
+- PR #5 تجمیعی Stage 02 باز و Draft است. commit پیاده‌سازی `1701b688ae21286f13a5022dabf5fd3de963a34b` در [Run #38](https://github.com/ali-yousefipour/SanadYar/actions/runs/50177272373) با core، Windows build/CTest 5/5، portable CLI/OCR، مسیر Unicode، GUI lifecycle و artifact موفق شد. Portable ZIP و checksum manifest نیز دانلود و تطبیق داده شدند.
+- این به‌روزرسانی مستندات را commit/push کن، exact-head CI آن را بررسی کن، سپس PR #5 را ادغام و Preview روی main را verify کن. Stable را منتشر نکن؛ ارزیابی میدانی، GUI دستی/بصری، نصب پاک Windows 10/11 و تست stress محدودیت منابع باقی‌اند.
 - worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
 
 # مأموریت Codex

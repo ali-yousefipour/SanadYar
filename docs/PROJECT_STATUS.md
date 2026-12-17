@@ -10,12 +10,12 @@
 
 ## Stage 02 — شاخهٔ توسعه
 
-- PR #5 پیش‌نویس و باز است؛ head منتشرشده `c4c44408f9624927c1bbe8c3de8066832176daf9` است. در [Run #36](https://github.com/ali-yousefipour/SanadYar/actions/runs/50167443715)، core، Windows build و هر ۵ CTest موفق شدند؛ آزمون synthetic SIFT و worker protocol هم پاس شدند.
-- همان run در smoke test CLI بسته‌بندی‌شده با `Cannot open input` شکست خورد. علت مشخص شد: مسیرهای نسبی ورودی/tessdata پس از اجرای worker با پوشهٔ برنامه به‌عنوان current directory معنا عوض می‌کردند.
-- fix مسیر مطلق و آزمون worker با ورودی نسبی Unicode اکنون در working tree محلی است و هنوز commit/push یا CI نشده؛ smoke test بسته هنوز نیاز به اجرای دوباره دارد.
-- CMake/MSVC روی این workstation موجود نیست؛ build فعلی فقط از Windows CI شواهد دارد.
+- PR #5 باز و Draft است. commit پیاده‌سازی `1701b688ae21286f13a5022dabf5fd3de963a34b` در [Run #38](https://github.com/ali-yousefipour/SanadYar/actions/runs/50177272373) تأیید شد: core، Windows Release build، هر ۵ CTest، بسته‌بندی portable، OCR انگلیسی و فارسی، مسیر Unicode و lifecycle پنجرهٔ بومی.
+- artifact همان run دانلود و بررسی شد. Portable ZIP برابر 23,773,472 bytes است؛ SHA-256 فایل با manifest داخل artifact برابر `b5efeda0cc5ed69dbb0ad5a57e29f7abe7698f1d4b1f01af9f97ed4074a6d3db` است. محتوا GUI، CLI، worker، DLLها، `eng`/`fas` tessdata و مجوزها را دارد.
+- مسیرهای نسبی ورودی، tessdata و model پیش از IPC مطلق می‌شوند؛ آزمون یکپارچهٔ مسیر نسبی Unicode در Windows CTest پاس شد. یک مسیر نسبی در smoke test نخستین run #36 خطا را آشکار کرد؛ اصلاح در commit `1701b68` تأیید شد.
+- این تغییر هنوز روی main/Preview نیست. CMake/MSVC روی این workstation موجود نیست؛ شواهد build از Windows CI است. بازبینی بصری و تعاملی GUI، نصب پاک Windows 10/11 و بررسی stress سقف‌های منابع باقی مانده‌اند.
 - Worker با همان توکن کاربر اجرا می‌شود و sandbox دسترسی فایل یا شبکه نیست. Fuzz کامل decoderها، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی مستقل باقی مانده‌اند.
 
 ## گام بعدی
 
-Push fix مسیر نسبی به PR #5، بررسی exact-head Windows/Portable CI، رفع خطاهای واقعی و ادغام فقط پس از موفقیت همهٔ مراحل. PRهای #3 و #4 پس از تثبیت PR تجمیعی به‌عنوان کار superseded بسته شوند. Stable مجاز نیست.
+پس از اجرای exact-head CI برای این به‌روزرسانی مستندات، PR #5 را ادغام و run انتشار Preview روی main را بررسی کن. PRهای #3 و #4 پس از ادغام PR تجمیعی به‌عنوان کار superseded بسته شوند. Stable مجاز نیست.
