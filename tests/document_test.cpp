@@ -1,6 +1,8 @@
 #include "document.hpp"
 #include <opencv2/imgcodecs.hpp>
 #include <filesystem>
+#include <algorithm>
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -76,7 +78,27 @@ int main(){
  auto occupied=unicode/"existing-directory";fs::create_directory(occupied);
  refused=false;try{sy::saveReport(occupied,"replacement");}catch(const std::runtime_error&){refused=true;}CHECK(refused);CHECK(fs::is_directory(occupied));
  for(const auto& entry:fs::directory_iterator(unicode))CHECK(!entry.path().filename().u8string().starts_with(u8".sanadyar-"));
- auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));CHECK(sy::inspect(j).format=="JPEG");
+ auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));auto jd=sy::inspect(j);CHECK(jd.format=="JPEG");
+ CHECK(jd.engine_results.size()==1);const auto& quant=jd.engine_results[0];
+ CHECK(quant.id=="jpeg-quantization-tables"&&quant.version=="1.0");CHECK(quant.status==sy::EngineStatus::analyzed);
+ CHECK(!quant.evidence.empty()&&std::any_of(quant.evidence.begin(),quant.evidence.end(),[](const auto& item){return item.rfind("DQT id=",0)==0;}));
+ CHECK(!quant.limitations.empty()&&quant.settings.size()==3);CHECK(sy::report(jd).find("zigzag-values=")!=std::string::npos);
+#ifdef _WIN32
+ auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==1);
+ CHECK(isolatedJpeg.engine_results[0].evidence==quant.evidence&&isolatedJpeg.engine_results[0].settings==quant.settings);
+#endif
+ std::vector<unsigned char> jpegBytes;{std::ifstream f(j,std::ios::binary);jpegBytes.assign(std::istreambuf_iterator<char>(f),{});}
+ CHECK(jd.hash==sy::sha256(jpegBytes));
+ const std::array<unsigned char,2> dqtMarker{0xff,0xdb};auto dqt=std::search(jpegBytes.begin(),jpegBytes.end(),dqtMarker.begin(),dqtMarker.end());CHECK(dqt!=jpegBytes.end());
+ const auto firstTableInfo=jpegBytes[static_cast<size_t>(dqt-jpegBytes.begin())+4];const unsigned firstPrecision=firstTableInfo>>4,firstTableId=firstTableInfo&15;CHECK(firstPrecision<=1&&firstTableId<=3);
+ std::string expectedValues;size_t quantOffset=static_cast<size_t>(dqt-jpegBytes.begin())+5;
+ for(size_t k=0;k<64;++k){if(k)expectedValues+=",";unsigned value=firstPrecision?((unsigned(jpegBytes[quantOffset])<<8)|jpegBytes[quantOffset+1]):jpegBytes[quantOffset];quantOffset+=firstPrecision?2:1;expectedValues+=std::to_string(value);}
+ const std::string expectedValuesField="zigzag-values="+expectedValues;
+ CHECK(std::any_of(quant.evidence.begin(),quant.evidence.end(),[&](const auto& item){return item.find("DQT id="+std::to_string(firstTableId)+" precision="+(firstPrecision?"16":"8")+"-bit ") == 0&&item.find(expectedValuesField)!=std::string::npos;}));
+ auto invalidJpeg=jpegBytes;const auto markerOffset=static_cast<size_t>(dqt-jpegBytes.begin());CHECK(markerOffset+6<invalidJpeg.size());
+ invalidJpeg[markerOffset+5]=0;auto badJpeg=base/"zero-quantization.jpg";
+ {std::ofstream f(badJpeg,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(invalidJpeg.data()),static_cast<std::streamsize>(invalidJpeg.size()))));}
+ refused=false;try{(void)sy::inspect(badJpeg);}catch(const std::runtime_error& e){refused=std::string(e.what()).find("Zero JPEG quantization value")!=std::string::npos;}CHECK(refused);
  auto bad=base/"bad.pdf";{std::ofstream f(bad);f<<"%PDF-invalid";}refused=false;try{sy::inspect(bad);}catch(...){refused=true;}CHECK(refused);
 #ifdef _WIN32
  // Build a valid two-page PDF fixture with distinct page sizes and calculated xref offsets.

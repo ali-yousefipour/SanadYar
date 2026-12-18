@@ -6,6 +6,10 @@
 - موارد باقی‌مانده پیش از stable: ارزیابی میدانی مستقل، بازبینی تعاملی/بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM.
 - worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
 
+## کار در حال ادامه
+
+روی شاخهٔ `codex/jpeg-quantization-metadata-20261218` خروجی ساختاری `EngineResult` و موتور توصیفی استخراج جدول DQT افزوده شده است. آزمون parser/پروتکل اضافه شده، ولی CMake محلی موجود نیست؛ پیش از ادغام، Windows CI باید روی head دقیق اجرا و هر شکست اصلاح شود. پس از CI موفق، مستندات را با run/merge/Preview واقعی تکمیل و artifact را با SHA256SUMS بررسی کنید. Double-JPEG و انتساب منشأ در این تغییر پیاده‌سازی نشده‌اند.
+
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
 به عنوان تیم C++20، OpenCV، Win32، PDF/OCR، جرم‌شناسی دیجیتال، ML، QA و DevSecOps عمل کن. از آخرین کد ادامه بده، نه بازنویسی. P0 تا P6 نقشه راه را به ترتیب اجرا کن؛ ابتدا بیلد و انتشار پیش‌نمایش را تکمیل کن و سپس موتورهای پیشرفته، امنیت، OCR، AI و UX را تکمیل کن.

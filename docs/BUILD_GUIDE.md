@@ -20,7 +20,7 @@ cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-این مسیر آزمون هسته و پروتکل worker را اجرا می‌کند، اما پردازش PDF ویندوز، MSVC، رابط بومی یا worker واقعی Windows را نمی‌سازد.
+این مسیر آزمون هسته و پروتکل worker نسخهٔ ۲ و رکوردهای `EngineResult` را اجرا می‌کند، اما parser JPEG در `document_integration`، پردازش PDF ویندوز، MSVC، رابط بومی یا worker واقعی Windows را نمی‌سازد.
 
 ## Portable و انتشار
 

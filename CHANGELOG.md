@@ -1,11 +1,10 @@
 # Change log
 
-## Unreleased on `feat/stage02-hardening-20261218`
+## Unreleased
 
-- Add a Windows worker process for GUI and CLI analysis, bounded framed IPC, progress forwarding, cancellation by Job Object termination, and hard Job Object memory, CPU and time limits. Windows build and integration verification are pending for this change.
-- Add protocol round-trip and malformed-frame tests, plus a Windows integration check for the worker and cancellation.
-- Add the worker executable to the portable package requirement.
-- Add an initial SIFT/mutual-match/affine-RANSAC copy-move engine with source/target regions and synthetic transformed-copy, unrelated-noise and repeated-pattern tests. Windows CI and localization checks are pending.
+- Add `jpeg-quantization-tables` v1.0 to extract DQT values and JPEG component table selectors from original bytes, with bounded parsing and explicit scope/limitations in reports.
+- Add a versioned `EngineResult` record and worker protocol v2 serialization/validation for engine status, evidence, optional region/signal, settings, limitations and elapsed time.
+- Add synthetic JPEG checks for table extraction and malformed zero-quantization rejection, plus worker round-trip and invalid-result checks. Windows CI is pending.
 
 ## 0.1.0 Preview
 

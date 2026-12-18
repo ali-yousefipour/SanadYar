@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <openssl/rand.h>
 #include <array>
+#include <chrono>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -63,7 +64,7 @@ bool readTessdataFile(const char* filename,std::vector<char>* data){
 void dimensions(uint64_t w,uint64_t h){
  if(!w||!h||w>12000||h>12000||w*h>24000000)throw std::runtime_error("Raster dimensions exceed safety limit");
 }
-void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr){
+void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr,EngineResult* jpegQuantization=nullptr){
  auto u16=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<2)throw std::runtime_error("Truncated raster header");return le?b[k]|(uint32_t(b[k+1])<<8):(uint32_t(b[k])<<8)|b[k+1];};
  auto u32=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<4)throw std::runtime_error("Truncated raster header");return le?u16(k,true)|(u16(k+2,true)<<16):(u16(k)<<16)|u16(k+2);};
  constexpr std::array<uint8_t,8> pngSignature{137,80,78,71,13,10,26,10};
@@ -72,6 +73,18 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
   dimensions(u32(16),u32(20));return;
  }
  if(b.size()>=4&&b[0]==255&&b[1]==216){
+  const auto engineStart=std::chrono::steady_clock::now();
+  if(jpegQuantization){
+   jpegQuantization->id="jpeg-quantization-tables";jpegQuantization->version="1.0";
+   jpegQuantization->status=EngineStatus::insufficient_input;
+   jpegQuantization->settings={{"source","Original JPEG byte stream"},{"scope","DQT definitions before the first SOS marker"},{"table_order","JPEG zigzag order as stored"}};
+   jpegQuantization->limitations={"Embedded quantization tables describe this JPEG encoding; they do not prove camera origin, editing, or authenticity.",
+                                  "This engine extracts tables only. It does not detect single/double compression or compare against a camera database.",
+                                  "Progressive-stream table redefinitions after the first scan are not included."};
+  }
+  struct QuantTable { unsigned precision{}; std::array<std::uint16_t,64> values{}; unsigned definitions{}; };
+  std::array<std::optional<QuantTable>,4> quantTables{};unsigned quantDefinitions=0;
+  std::array<bool,4> referencedQuantTables{};
   bool found=false;size_t i=2;
   while(i<b.size()){
    if(b[i++]!=255)throw std::runtime_error("Invalid JPEG marker");
@@ -81,6 +94,34 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
    const size_t n=u16(i);if(n<2||n>b.size()-i)throw std::runtime_error("Truncated JPEG segment");
    if((m>=0xc0&&m<=0xcf)&&m!=0xc4&&m!=0xc8&&m!=0xcc){
     if(n<8||found)throw std::runtime_error("Invalid or multiple JPEG frame headers");dimensions(u16(i+5),u16(i+3));found=true;
+    const unsigned components=b[i+7];
+    if(!components||n<8+3*components)throw std::runtime_error("Invalid JPEG frame components");
+    if(jpegQuantization){
+     jpegQuantization->evidence.push_back("SOF component count="+std::to_string(components));
+     for(unsigned c=0;c<std::min(components,16u);++c){
+      const size_t at=i+8+3*c;const unsigned id=b[at],sampling=b[at+1],table=b[at+2];
+      if((sampling>>4)==0||(sampling&15)==0||table>3)throw std::runtime_error("Invalid JPEG component descriptor");
+      referencedQuantTables[table]=true;
+      jpegQuantization->evidence.push_back("SOF component id="+std::to_string(id)+" sampling="+std::to_string(sampling>>4)+"x"+std::to_string(sampling&15)+" quant-table="+std::to_string(table));
+     }
+     if(components>16)jpegQuantization->evidence.push_back("SOF component descriptors beyond the first 16 were omitted.");
+    }
+   }
+   if(m==0xdb&&jpegQuantization){
+    size_t q=i+2;const size_t end=i+n;if(q==end)throw std::runtime_error("Empty JPEG quantization-table segment");
+    while(q<end){
+     const unsigned info=b[q++],precision=info>>4,table=info&15;
+     if(precision>1||table>3||quantDefinitions>=64)throw std::runtime_error("Invalid JPEG quantization-table header");
+     const size_t bytesPerValue=precision?2:1,needed=64*bytesPerValue;
+     if(needed>end-q)throw std::runtime_error("Truncated JPEG quantization table");
+     QuantTable decoded;decoded.precision=precision;decoded.definitions=quantTables[table]?quantTables[table]->definitions+1:1;
+     for(auto& value:decoded.values){
+      const auto rawValue=precision?((std::uint32_t(b[q])<<8)|b[q+1]):std::uint32_t(b[q]);
+      value=static_cast<std::uint16_t>(rawValue);q+=bytesPerValue;
+      if(!value)throw std::runtime_error("Zero JPEG quantization value");
+     }
+     quantTables[table]=decoded;++quantDefinitions;
+    }
    }
    if(notes&&notes->size()<64&&m==0xe1&&n>=8){
     std::string app(reinterpret_cast<const char*>(b.data()+i+2),n-2);
@@ -91,7 +132,24 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
    }
    i+=n;
   }
-  if(!found)throw std::runtime_error("JPEG frame missing");return;
+  if(!found)throw std::runtime_error("JPEG frame missing");
+  if(jpegQuantization){
+   bool missingReferencedTable=false;
+   for(size_t id=0;id<referencedQuantTables.size();++id)if(referencedQuantTables[id]&&!quantTables[id]){
+    jpegQuantization->evidence.push_back("SOF references missing pre-scan DQT id="+std::to_string(id));missingReferencedTable=true;
+   }
+   if(quantDefinitions){
+    jpegQuantization->status=missingReferencedTable?EngineStatus::insufficient_input:EngineStatus::analyzed;
+    jpegQuantization->evidence.push_back("DQT definitions before first SOS="+std::to_string(quantDefinitions));
+    for(size_t id=0;id<quantTables.size();++id)if(quantTables[id]){
+     const auto& table=*quantTables[id];std::string evidence="DQT id="+std::to_string(id)+" precision="+(table.precision?"16":"8")+"-bit definitions="+std::to_string(table.definitions)+" zigzag-values=";
+     for(size_t k=0;k<table.values.size();++k){if(k)evidence+=",";evidence+=std::to_string(table.values[k]);}
+     jpegQuantization->evidence.push_back(std::move(evidence));
+    }
+   }else jpegQuantization->limitations.push_back("No DQT table was found before the first scan marker.");
+   jpegQuantization->elapsed_ms=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-engineStart).count());
+  }
+  return;
  }
  if(b.size()>=8&&((b[0]=='I'&&b[1]=='I')||(b[0]=='M'&&b[1]=='M'))){
   bool le=b[0]=='I';if(u16(2,le)!=42)throw std::runtime_error("Unsupported TIFF variant");
@@ -194,7 +252,8 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
   d.format=jpeg?"JPEG":png?"PNG":"TIFF";if(tiff)d.notes.push_back("Only first TIFF page analyzed.");
   // OpenCV extracts raster, not EXIF. Do not treat absence of metadata as clean.
   d.notes.push_back("Image metadata not authenticated; EXIF history is not analyzed. Alpha and high bit depth are converted to 8-bit RGB.");
-  probe(bytes,&d.notes);
+  if(jpeg){EngineResult quantization;probe(bytes,&d.notes,&quantization);d.engine_results.push_back(std::move(quantization));}
+  else probe(bytes,&d.notes);
   control.notify(0,1);page(d,decode(bytes),jpeg,ocr.get(),net.get(),budget,AnalysisBudget::previewEdge(1),control);control.notify(1,1);
  }else throw std::runtime_error("Unsupported input format (use PDF, JPEG, PNG or TIFF)");
  control.checkpoint();return d;
@@ -202,6 +261,22 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
 std::string report(const Document& d){
  std::ostringstream s;s<<"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>گزارش سندیار</title><style>body{font-family:Tahoma,sans-serif;margin:32px;line-height:1.75;color:#222}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px}code{overflow-wrap:anywhere;direction:ltr;display:block}pre{white-space:pre-wrap}</style><h1>گزارش تحلیل سندیار</h1><p>نتیجه نشانگرهای فنی است و اصالت یا جعل را اثبات نمی‌کند.</p><p>SHA-256: <code>"<<escape(d.hash)<<"</code></p><p>Format: "<<escape(d.format)<<"</p><ul>";
  for(auto& n:d.notes)s<<"<li dir='auto'>"<<escape(n)<<"</li>";s<<"</ul>";
+ if(!d.engine_results.empty()){
+  s<<"<h2>خروجی ساختاری موتورها</h2>";
+  for(const auto& e:d.engine_results){
+   const char* status=e.status==EngineStatus::analyzed?"analyzed":e.status==EngineStatus::not_applicable?"not_applicable":e.status==EngineStatus::insufficient_input?"insufficient_input":"unavailable";
+   s<<"<section><h3 dir='ltr'>"<<escape(e.id)<<" v"<<escape(e.version)<<"</h3><p dir='ltr'>Status: "<<status<<" — elapsed: "<<e.elapsed_ms<<" ms";
+   if(e.page_index)s<<" — page: "<<(*e.page_index+1);
+   if(e.raw_signal)s<<" — raw signal: "<<*e.raw_signal<<" ("<<escape(e.signal_description)<<")";
+   else s<<" — raw signal: not reported";
+   if(e.region)s<<" — region: "<<e.region->x<<","<<e.region->y<<" "<<e.region->w<<"x"<<e.region->h;
+   s<<"</p>";
+   if(!e.settings.empty()){s<<"<h4>Settings</h4><ul dir='ltr'>";for(const auto& [key,value]:e.settings)s<<"<li><code>"<<escape(key)<<"</code>: <code>"<<escape(value)<<"</code></li>";s<<"</ul>";}
+   if(!e.evidence.empty()){s<<"<h4>Evidence</h4><ul dir='ltr'>";for(const auto& item:e.evidence)s<<"<li><code>"<<escape(item)<<"</code></li>";s<<"</ul>";}
+   if(!e.limitations.empty()){s<<"<h4>Limitations</h4><ul dir='auto'>";for(const auto& item:e.limitations)s<<"<li>"<<escape(item)<<"</li>";s<<"</ul>";}
+   s<<"</section>";
+  }
+ }
  for(size_t i=0;i<d.pages.size();++i){auto& p=d.pages[i];s<<"<h2>صفحه "<<i+1<<"</h2><p dir='ltr'>"<<p.width<<" × "<<p.height<<" px — "<<(p.evaluable?"Comparable tiles available":"Insufficient evidence")<<"</p><ul>";
  for(auto& n:p.notes)s<<"<li dir='auto'>"<<escape(n)<<"</li>";s<<"</ul><table dir='ltr'><tr><th>Engine</th><th>X</th><th>Y</th><th>W</th><th>H</th><th>Signal (not probability)</th></tr>";
  for(auto& r:p.regions)s<<"<tr><td>"<<escape(r.engine)<<"</td><td>"<<r.x<<"</td><td>"<<r.y<<"</td><td>"<<r.w<<"</td><td>"<<r.h<<"</td><td>"<<r.signal<<"</td></tr>";
