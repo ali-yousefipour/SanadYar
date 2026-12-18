@@ -95,6 +95,10 @@ int main(){
 #endif
  std::vector<unsigned char> jpegBytes;{std::ifstream f(j,std::ios::binary);jpegBytes.assign(std::istreambuf_iterator<char>(f),{});}
  CHECK(jd.hash==sy::sha256(jpegBytes));
+ const std::array<unsigned char,2> truncatedJpeg{0xff,0xd8};
+ auto truncatedDct=sy::inspectJpegDctPeriodicity(truncatedJpeg);
+ CHECK(truncatedDct.status==sy::EngineStatus::insufficient_input&&!truncatedDct.raw_signal);
+ CHECK(std::any_of(truncatedDct.evidence.begin(),truncatedDct.evidence.end(),[](const auto& item){return item.find("DCT coefficient parsing incomplete:")!=std::string::npos;}));
  // Reject an oversized JPEG raster after reading only its header and before coefficient arrays are allocated.
  auto oversizedJpeg=jpegBytes;bool oversizedSofFound=false;
  for(size_t offset=2;offset+9<oversizedJpeg.size();){
