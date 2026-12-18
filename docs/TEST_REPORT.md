@@ -44,5 +44,9 @@
 
 - fixture جدید در `document_integration` جدول پایهٔ تگ‌ها را در هر دو endian، تاریخ‌ها، ابعاد، Orientation، وجود GPS pointer بدون مختصات و offset خارج از محدوده می‌سنجد. آزمون بایت‌های اصلی و SHA نیز حفظ شده است.
 - Run [#47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit `b795acea72b860ddf193ee9e8914c8761834a897` موفق شد: Core ۳/۳؛ Windows Release و CTest ۵/۵، از جمله `document_integration`, `copy_move_sift_synthetic` و `worker_protocol`.
-- CLI بسته OCR انگلیسی `TEST` را خواند؛ CLI بسته در مسیر Unicode OCR فارسی، SHA ورودی و lifecycle پنجرهٔ بومی را نیز گذراند. پس از ثبت همین شواهد، تغییر مستندات نیازمند CI روی head نهایی است.
+- CLI بسته OCR انگلیسی `TEST` را خواند؛ CLI بسته در مسیر Unicode OCR فارسی، SHA ورودی و lifecycle پنجرهٔ بومی را نیز گذراند.
 - این آزمون‌ها synthetic/engineering هستند و نرخ خطای میدانی یا دقت کارشناسی را نمی‌سنجند.
+- Run [#48](https://github.com/ali-yousefipour/SanadYar/actions/runs/50197390675) روی head نهایی `a65304c9f22a28b848a684ab98a366303bffc552` نیز Core ۳/۳، Windows ۵/۵ و package/OCR/GUI checks را گذراند.
+- PR #8 در `8dba27cc312db0dcac9ffa83db0e8296728620f2` ادغام شد؛ main Run [#49](https://github.com/ali-yousefipour/SanadYar/actions/runs/50197917665) موفق شد. Release [`v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2) به همان commit اشاره می‌کند. ZIP: 23,797,969 bytes، SHA-256 `7cce659fe6507f464bc6057cdb065890959c8570fcfc7059a4913291f4877e1d`؛ download با manifest تطبیق داده شد.
+- CLI منتشرشده روی JPEG مصنوعی EXIF در مسیر Unicode اجرا شد؛ وجود `jpeg-exif-metadata v1.0` و `Make=Test` و برابر بودن SHA گزارش/ورودی بررسی شد. داده synthetic به ارزیابی میدانی تبدیل نمی‌شود.
+- انتخاب فایل/ذخیره گزارش از طریق UI، نصب پاک Windows 10/11، stress سقف‌های منابع، fuzz/sanitizer کامل و ارزیابی مستقل هنوز انجام نشده‌اند؛ نسخه stable نیست.

@@ -10,7 +10,7 @@
 
 ## وضعیت انتشار
 
-نسخه‌های قابل دریافت در [فهرست Releases](https://github.com/ali-yousefipour/SanadYar/releases) هستند. آخرین انتشار بررسی‌شده [`v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001) از commit `b4a411e2de4531470480735fb642958791ca7001` است؛ ZIP برابر 23,791,413 بایت و SHA-256 آن `bde9f1f768cc2e0a4f2be6f6bf44a30b131851aee7140e29121fa5e776bab7b0` است. انتشارها Preview می‌مانند تا ارزیابی مستقل و آزمون نصب پاک Windows 10/11 کامل شوند.
+نسخه‌های قابل دریافت در [فهرست Releases](https://github.com/ali-yousefipour/SanadYar/releases) هستند. Preview ویژگی EXIF در [`v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2) از commit `8dba27cc312db0dcac9ffa83db0e8296728620f2` است؛ ZIP برابر 23,797,969 بایت و SHA-256 آن `7cce659fe6507f464bc6057cdb065890959c8570fcfc7059a4913291f4877e1d` است. ZIP و manifest بررسی شدند و CLI روی fixture EXIF مصنوعی اجرا شد. انتشارها Preview می‌مانند تا ارزیابی مستقل و آزمون نصب پاک Windows 10/11 کامل شوند.
 
 ## Stable
 

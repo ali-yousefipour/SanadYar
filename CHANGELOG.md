@@ -1,15 +1,12 @@
 # Change log
 
-## Unreleased
-
-- Add `jpeg-exif-metadata` v1.0 for bounded extraction of selected basic EXIF fields from original JPEG APP1 bytes, with explicit privacy, scope and authenticity limits.
-- Add synthetic little-/big-endian EXIF fixtures covering selected tags, timestamps, malformed offsets, GPS omission and worker round-trip.
-- Feature commit `b795acea72b860ddf193ee9e8914c8761834a897` passed Core 3/3 and Windows CTest 5/5 in Run [#47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460); the final documentation-bearing PR head still needs its own run.
-
 ## Stage 03 Preview
 
 - PR #7 added DQT extraction and structured `EngineResult` records; merge commit `b4a411e2de4531470480735fb642958791ca7001` passed Run [#46](https://github.com/ali-yousefipour/SanadYar/actions/runs/50192558266).
 - Published [`v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001); portable ZIP is 23,791,413 bytes with SHA-256 `bde9f1f768cc2e0a4f2be6f6bf44a30b131851aee7140e29121fa5e776bab7b0`.
+- PR #8 added bounded `jpeg-exif-metadata` v1.0. Merge commit `8dba27cc312db0dcac9ffa83db0e8296728620f2` passed main Run [#49](https://github.com/ali-yousefipour/SanadYar/actions/runs/50197917665), including Core 3/3, Windows 5/5 and release.
+- Published [`v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2); portable ZIP is 23,797,969 bytes with SHA-256 `7cce659fe6507f464bc6057cdb065890959c8570fcfc7059a4913291f4877e1d`.
+- The downloaded ZIP matched both `SHA256SUMS.txt` and GitHub's asset digest. Running the released CLI on a synthetic EXIF JPEG in a Persian Unicode path reported `jpeg-exif-metadata v1.0`, `Make=Test`, and the input SHA-256.
 
 ## 0.1.0 Preview
 

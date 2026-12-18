@@ -36,7 +36,9 @@ Preview مرحلهٔ دوم منتشر و checksum آن تأیید شده است
 
 ## Stage 03 ادامه — EXIF ساختاری محدود
 
-- شاخهٔ `codex/jpeg-exif-metadata-20261218`، parser محدود APP1 EXIF را برای Make، Model، Software، تاریخ‌ها، ابعاد و Orientation اضافه می‌کند؛ مختصات GPS، MakerNotes، XMP/IPTC و thumbnail استخراج نمی‌شوند.
-- fixture مصنوعی هر دو byte order، تگ‌های پایه، اختلاف timestamp، presence pointer GPS بدون خروج مختصات و offset خراب را بررسی می‌کند. round-trip worker نیز روی Windows CTest قرار دارد.
-- [Run #47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit `b795acea72b860ddf193ee9e8914c8761834a897` موفق شد: Core CTest برابر ۳/۳؛ Windows Release و CTest برابر ۵/۵؛ CLI بسته، OCR فارسی/انگلیسی، SHA ورودی و lifecycle پنجره نیز موفق بودند.
-- PR [#8](https://github.com/ali-yousefipour/SanadYar/pull/8) باز است. پس از ثبت شواهد run در مستندات، head نهایی باید CI جدا بگیرد؛ سپس merge و بررسی Preview بعد از ادغام انجام می‌شود. fixture synthetic ارزیابی میدانی یا اثبات اصالت نیست.
+- PR [#8](https://github.com/ali-yousefipour/SanadYar/pull/8) با squash در merge commit `8dba27cc312db0dcac9ffa83db0e8296728620f2` ادغام شد. parser محدود APP1 EXIF برای Make، Model، Software، تاریخ‌ها، ابعاد و Orientation اضافه شد؛ مختصات GPS، MakerNotes، XMP/IPTC و thumbnail استخراج نمی‌شوند.
+- fixture مصنوعی هر دو byte order، تگ‌های پایه، اختلاف timestamp، وجود GPS pointer بدون خروج مختصات و offset خراب را بررسی می‌کند؛ انتقال result از worker هم آزموده شد.
+- [Run #47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit قابلیت و [Run #48](https://github.com/ali-yousefipour/SanadYar/actions/runs/50197390675) روی head نهایی PR `a65304c9f22a28b848a684ab98a366303bffc552` موفق شدند. هر دو Core ۳/۳ و Windows Release/CTest ۵/۵، packaged CLI/OCR، OCR فارسی در مسیر Unicode، SHA ورودی و lifecycle پنجره را گذراندند.
+- [Run #49](https://github.com/ali-yousefipour/SanadYar/actions/runs/50197917665) روی merge commit موفق شد و release job را کامل کرد. Preview [`v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.8dba27cc312db0dcac9ffa83db0e8296728620f2) به همان SHA اشاره می‌کند. ZIP برابر 23,797,969 بایت با SHA-256 `7cce659fe6507f464bc6057cdb065890959c8570fcfc7059a4913291f4877e1d` است؛ فایل دانلودی با manifest و digest GitHub تطبیق داده شد.
+- CLI همان ZIP روی fixture JPEG مصنوعی در مسیر فارسی اجرا شد؛ گزارش موتور EXIF، `Make=Test` و SHA بایت ورودی را ثبت کرد. این آزمون، CTestهای synthetic و OCR مهندسی دقت میدانی یا اثبات اصالت نیستند.
+- `cmake` و کامپایلر C++ محلی در PATH موجود نیستند؛ build و CTest از CI ویندوز و Core تأیید شده‌اند.
