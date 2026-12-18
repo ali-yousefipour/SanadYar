@@ -48,7 +48,7 @@ int main(){
  auto qrPath=base/"synthetic-qr.png";CHECK(cv::imwrite(qrPath.string(),qrCanvas));
  auto qrDocument=sy::inspect(qrPath);
  const auto qrEngine=std::find_if(qrDocument.engine_results.begin(),qrDocument.engine_results.end(),[](const auto& result){return result.id=="zxing-barcode-reader";});
- CHECK(qrEngine!=qrDocument.engine_results.end()&&qrEngine->status==sy::EngineStatus::analyzed&&qrEngine->page_index==0&&!qrEngine->raw_signal);
+ CHECK(qrEngine!=qrDocument.engine_results.end()&&qrEngine->status==sy::EngineStatus::analyzed&&qrEngine->page_index==0&&!qrEngine->raw_signal&&qrEngine->signal_description.empty());
  CHECK(std::any_of(qrEngine->evidence.begin(),qrEngine->evidence.end(),[](const auto& item){return item.find("payload-sha256=")!=std::string::npos;}));
  const auto qrRegion=std::find_if(qrDocument.pages[0].regions.begin(),qrDocument.pages[0].regions.end(),[](const auto& region){return region.engine=="zxing-barcode";});
  CHECK(qrRegion!=qrDocument.pages[0].regions.end()&&qrRegion->signal==0.0&&qrRegion->x>=qrLeft&&qrRegion->x<qrLeft+qrColor.cols);

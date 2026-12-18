@@ -141,7 +141,6 @@ BarcodeScan scanBarcodes(const cv::Mat& bgr,unsigned pageIndex,unsigned& documen
  using Clock=std::chrono::steady_clock;
  const auto started=Clock::now();BarcodeScan scan;auto& result=scan.result;
  result.id="zxing-barcode-reader";result.version=ZXing::Version();result.page_index=pageIndex;
- result.signal_description="Barcode decoding only; no authenticity or manipulation score is produced.";
  result.settings={{"formats","ZXing supported formats"},{"max_symbols_per_page",std::to_string(maxBarcodeSymbolsPerPage)},
   {"max_symbols_per_document",std::to_string(maxBarcodeSymbolsPerDocument)},{"max_preview_bytes_per_symbol",std::to_string(maxBarcodePreviewBytes)},
   {"scan_input","BGR source raster; offline"},{"try_harder","false"},{"try_rotate","true"}};
