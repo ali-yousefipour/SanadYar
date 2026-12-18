@@ -1,5 +1,14 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
+## Stage 09 — ممیزی بازنگری و محدودهٔ امضای PDF
+
+- [Run #89](https://github.com/ali-yousefipour/SanadYar/actions/runs/50309713947) روی head `459aaadc0e02c3beae06be1fba47394f8eef26dd` موفق شد: Core CTest برابر ۴/۴ (`forensic_core`, `persian_finding_explanations`, `analysis_control`, `worker_protocol`) و Windows CTest برابر ۷/۷، شامل `document_integration` برای fixtureهای PDF و JPEG. Windows Release build و بسته‌بندی Portable نیز موفق بودند.
+- smoke بستهٔ استخراج‌شده در مسیر فارسی، checksum ZIP را با `SHA256SUMS.txt` تطبیق داد، CLI را روی PNG مصنوعی اجرا کرد، OCR فارسی، توضیحات فارسی گزارش و SHA ورودی را بررسی کرد؛ OCR انگلیسی `TEST` را خواند. fixture مصنوعی EXIF هم مقادیر و offsetهای بایت اصلی را در گزارش بررسی کرد.
+- پنجرهٔ بومی در CI ساخته و بدون خطا بسته شد؛ این lifecycle check تعاملی نیست و انتخاب فایل/ذخیرهٔ گزارش را پوشش نمی‌دهد. artifact Run #89 با ID `17232512524`، اندازهٔ ۲۳٬۷۹۶٬۲۹۸ بایت و digest بیرونی `sha256:b2e9d9432f54b7ebead30093d4ba713233639240cddc295ff20fd19e9a0297e8` ثبت شد. hash داخلی ZIP در CI با manifest بررسی شد؛ دریافت و اجرای مستقل این artifact انجام نشده است.
+- آزمون‌های PDF مصنوعی زنجیرهٔ دو بازنگری، `/Prev` منفی، ByteRange خارج از فایل/منفی، شکل و هم‌پوشانی بازه‌ها، شکاف پوشش و مسیر worker را می‌سنجند؛ امضای رمزنگاری، CMS، گواهی و اعتماد را نمی‌سنجند.
+- در بازبینی محلی artifact قدیمی‌تر #69، پنجرهٔ انتخاب فایل به مسیر محلی قبلی رسید و به‌اشتباه یک فایل محلی موجود باز و تحلیل شد. برنامه و worker بسته شدند؛ گزارشی ذخیره/ارسال نشد و محتوای فایل در مخزن نگهداری نشد. به همین دلیل انتخاب فایل synthetic با GUI هنوز تأییدشده نیست و این PR در draft می‌ماند.
+- همهٔ تست‌های این مرحله synthetic/engineering هستند؛ دقت میدانی، نرخ خطا و اعتبار تشخیص جعل ارزیابی نشده‌اند. نسخه stable نیست.
+
 ## Stage 08 — PR #14، رابط فارسی و CI ویندوز
 
 - [Run #73](https://github.com/ali-yousefipour/SanadYar/actions/runs/50292324888) روی head نهایی PR، commit `41edc4b5f9a25c93ba67d372dec08609a6ee28e3`، Core ۴/۴، Windows ۷/۷، Release، CLI/OCR بسته، گزارش فارسی و lifecycle پنجره را گذراند.

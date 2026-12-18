@@ -1,10 +1,12 @@
 # Change log
 
-## PDF forensic audit — implementation in progress (2026-12-18)
+## PDF forensic audit — CI verified; Preview only (2026-12-18)
 
 - Added bounded PDF `startxref`/`/Prev` revision-chain enumeration and numeric `/ByteRange` checks for reachable AcroForm signatures, preserving source-byte offsets and the original input hash.
 - Added Persian engine names and explanations. Reports explicitly state that ordinary saves can create revisions and that numeric range checks do not validate `/Contents`, CMS signatures, certificates or trust.
-- Added synthetic Windows integration fixtures for a second incremental revision, an in-bounds range with uncovered bytes and a malformed negative range; CI/build results are pending.
+- Synthetic fixtures cover a second incremental revision, an in-bounds range with uncovered bytes, negative `/Prev` and negative `/ByteRange`; they are parser checks, not field validation.
+- [CI Run #89](https://github.com/ali-yousefipour/SanadYar/actions/runs/50309713947) passed on `459aaadc0e02c3beae06be1fba47394f8eef26dd`: Core CTest 4/4, Windows CTest 7/7, Release build, packaged CLI/OCR/report checks and native-window lifecycle. The portable ZIP checksum was checked by CI; English OCR read `TEST`, the Unicode-path fixture exercised Persian OCR and the report SHA-256, and the synthetic EXIF report retained source offsets.
+- Run #89 artifact `17232512524` has GitHub digest `sha256:b2e9d9432f54b7ebead30093d4ba713233639240cddc295ff20fd19e9a0297e8`. The CI window check starts and closes the GUI; it does not select a file or save a report through the GUI. That interactive check remains incomplete, so this PR remains a Preview and is not a stable release.
 - Research review: DocTamper and TruFor model benchmarks do not justify assuming transfer to Iranian scans; recent AIForge-Doc and EviForensics preprints reinforce out-of-distribution evaluation and evidence-grounded explanations. No model or dataset was imported.
 
 ## Stage 08 Preview — Persian forensic review workspace (2026-12-18)
