@@ -1,9 +1,9 @@
 # Change log
 
-## Unreleased
+## Stage 03 Preview — EXIF byte provenance
 
-- Add zero-based source byte offsets for selected EXIF entries and their values, resolved against the original JPEG bytes and recorded alongside the input SHA-256.
-- Add little- and big-endian fixture assertions for absolute offsets of an out-of-line ASCII tag and an inline numeric tag.
+- Added zero-based source byte offsets for selected EXIF entries and their values, resolved against the original JPEG bytes and recorded alongside the input SHA-256.
+- Added little- and big-endian fixture assertions for absolute offsets of an out-of-line ASCII tag and an inline numeric tag.
 
 ## Stage 03 Preview
 
@@ -17,7 +17,7 @@
 
 - Published from main commit `2131405691ab607ae2dcf92de74adbb95d3fb4c4` as `v0.1.0-preview.2131405691ab607ae2dcf92de74adbb95d3fb4c4`.
 - Includes the Win32 GUI, CLI, runtime DLLs, Persian and English Tesseract data, third-party license files and a SHA-256 manifest.
-- This preview does not include the worker changes listed under Unreleased. It is an engineering preview, not a validated forensic or stable release.
+- This preview does not include the worker changes introduced in Stage 02. It is an engineering preview, not a validated forensic or stable release.
 
 ## Stage 02 Preview
 
