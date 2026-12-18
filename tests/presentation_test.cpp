@@ -18,12 +18,18 @@ int main() {
 
     const Region sift{128, 160, 64, 48, "copy-move-sift-v1-pair-b", 0.75};
     CHECK(describeFinding(sift).explanation.find("مبدأ را مشخص نمی‌کند") != std::string::npos);
+    const Region barcode{120, 80, 90, 90, "zxing-barcode", 0.0};
+    CHECK(describeFinding(barcode).title.find("بارکد") != std::string::npos);
+    CHECK(describeFinding(barcode).caution.find("تطبیق") != std::string::npos);
+    CHECK(engineDisplayName("zxing-barcode-reader").find("ZXing") != std::string::npos);
+    CHECK(engineSummary("zxing-barcode-reader").find("استعلام") != std::string::npos);
     CHECK(engineDisplayName("jpeg-dct-histogram-periodicity").find("آزمایشی") != std::string::npos);
     CHECK(engineSummary("jpeg-exif-metadata").find("احراز نشده") != std::string::npos);
     CHECK(engineStatusLabel(EngineStatus::insufficient_input).find("کافی") != std::string::npos);
     CHECK(localizeNote("Editor-related string in JPEG APP1 metadata (not proof of forgery).")
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);
     CHECK(localizeNote("OCR not requested.").find("درخواست نشده") != std::string::npos);
+    CHECK(localizeNote("ZXing QR/barcode payload (unverified): code").find("اعتبارسنجی‌نشده") != std::string::npos);
     CHECK(localizeNote("Copy-move SIFT v1 unavailable: test reason").find("در دسترس نبود") != std::string::npos);
     return 0;
 }

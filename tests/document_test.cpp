@@ -1,6 +1,8 @@
 #include "document.hpp"
 #include "jpeg_dct.hpp"
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+#include <opencv2/objdetect.hpp>
 #include <filesystem>
 #include <algorithm>
 #include <array>
@@ -29,9 +31,34 @@ int main(){
  auto p=base/"sample.png";
  cv::Mat im(320,320,CV_8UC3,cv::Scalar(230,230,230));CHECK(cv::imwrite(p.string(),im));
  auto d=sy::inspect(p);CHECK(d.hash.size()==64);CHECK(d.format=="PNG");CHECK(d.pages.size()==1);CHECK(d.pages[0].regions.empty());
+ CHECK(d.engine_results.size()==1&&d.engine_results[0].id=="zxing-barcode-reader");
  auto hash=d.hash;auto report=sy::report(d);CHECK(report.find(hash)!=std::string::npos);CHECK(report.find("گزارش بررسی فنی سند")!=std::string::npos);
  auto output=base/"report.html";fs::remove(output);sy::saveReport(output,report);CHECK(fs::file_size(output)==report.size());
  bool refused=false;try{sy::saveReport(p,report);}catch(...){refused=true;}CHECK(refused);CHECK(sy::inspect(p).hash==hash);
+ // A generated QR fixture checks offline decoding, raster provenance, and HTML escaping.
+ const std::string qrPayload="https://example.test/?q=<script>alert(1)</script>";
+ cv::Mat qr;auto qrEncoder=cv::QRCodeEncoder::create();CHECK(!qrEncoder.empty());qrEncoder->encode(qrPayload,qr);CHECK(!qr.empty());
+ cv::Mat scaledQr,framedQr,qrColor,qrCanvas(420,420,CV_8UC3,cv::Scalar(255,255,255));
+ cv::resize(qr,scaledQr,cv::Size(qr.cols*5,qr.rows*5),0,0,cv::INTER_NEAREST);
+ cv::copyMakeBorder(scaledQr,framedQr,24,24,24,24,cv::BORDER_CONSTANT,cv::Scalar(255));
+ cv::cvtColor(framedQr,qrColor,cv::COLOR_GRAY2BGR);CHECK(qrColor.cols<qrCanvas.cols&&qrColor.rows<qrCanvas.rows);
+ const int qrLeft=(qrCanvas.cols-qrColor.cols)/2,qrTop=(qrCanvas.rows-qrColor.rows)/2;
+ qrColor.copyTo(qrCanvas(cv::Rect(qrLeft,qrTop,qrColor.cols,qrColor.rows)));
+ auto qrPath=base/"synthetic-qr.png";CHECK(cv::imwrite(qrPath.string(),qrCanvas));
+ auto qrDocument=sy::inspect(qrPath);
+ const auto qrEngine=std::find_if(qrDocument.engine_results.begin(),qrDocument.engine_results.end(),[](const auto& result){return result.id=="zxing-barcode-reader";});
+ CHECK(qrEngine!=qrDocument.engine_results.end()&&qrEngine->status==sy::EngineStatus::analyzed&&qrEngine->page_index==0&&!qrEngine->raw_signal);
+ CHECK(std::any_of(qrEngine->evidence.begin(),qrEngine->evidence.end(),[](const auto& item){return item.find("payload-sha256=")!=std::string::npos;}));
+ const auto qrRegion=std::find_if(qrDocument.pages[0].regions.begin(),qrDocument.pages[0].regions.end(),[](const auto& region){return region.engine=="zxing-barcode";});
+ CHECK(qrRegion!=qrDocument.pages[0].regions.end()&&qrRegion->signal==0.0&&qrRegion->x>=qrLeft&&qrRegion->x<qrLeft+qrColor.cols);
+ CHECK(std::any_of(qrDocument.pages[0].notes.begin(),qrDocument.pages[0].notes.end(),[](const auto& note){return note.find("ZXing QR/barcode payload (unverified) [")!=std::string::npos&&note.find("https://example.test/")!=std::string::npos;}));
+ const auto qrHtml=sy::report(qrDocument);
+ CHECK(qrHtml.find("<script>alert(1)</script>")==std::string::npos&&qrHtml.find("&lt;script&gt;")!=std::string::npos);
+ CHECK(qrHtml.find("کد QR یا بارکد رمزگشایی‌شده")!=std::string::npos&&qrHtml.find("امتیاز دستکاری محاسبه نمی‌شود")!=std::string::npos);
+#ifdef _WIN32
+ auto isolatedQr=sy::inspectIsolated(qrPath);CHECK(isolatedQr.hash==qrDocument.hash&&isolatedQr.pages[0].regions.size()==qrDocument.pages[0].regions.size());
+ CHECK(isolatedQr.engine_results.size()==1&&isolatedQr.engine_results[0].evidence==qrEngine->evidence);
+#endif
  // Exercise filesystem Unicode paths without relying on OpenCV narrow filename APIs.
  auto unicode=base/fs::path(u8"سند فارسی");
  fs::create_directories(unicode);
@@ -81,7 +108,7 @@ int main(){
  refused=false;try{sy::saveReport(occupied,"replacement");}catch(const std::runtime_error&){refused=true;}CHECK(refused);CHECK(fs::is_directory(occupied));
  for(const auto& entry:fs::directory_iterator(unicode))CHECK(!entry.path().filename().u8string().starts_with(u8".sanadyar-"));
  auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));auto jd=sy::inspect(j);CHECK(jd.format=="JPEG");
- CHECK(jd.engine_results.size()==3);const auto& quant=jd.engine_results[0];const auto& exifMissing=jd.engine_results[1];const auto& dctPeriodicity=jd.engine_results[2];
+ CHECK(jd.engine_results.size()==4);const auto& quant=jd.engine_results[0];const auto& exifMissing=jd.engine_results[1];const auto& dctPeriodicity=jd.engine_results[2];
  CHECK(quant.id=="jpeg-quantization-tables"&&quant.version=="1.0");CHECK(quant.status==sy::EngineStatus::analyzed);
  CHECK(exifMissing.id=="jpeg-exif-metadata"&&exifMissing.status==sy::EngineStatus::insufficient_input);
  CHECK(dctPeriodicity.id=="jpeg-dct-histogram-periodicity"&&dctPeriodicity.status==sy::EngineStatus::insufficient_input&&!dctPeriodicity.raw_signal);
@@ -90,7 +117,7 @@ int main(){
  sy::Document localizedDocument;sy::Page localizedPage;localizedPage.width=320;localizedPage.height=320;localizedPage.evaluable=true;localizedPage.regions.push_back({64,96,32,32,"exact-copy",1.0});localizedDocument.pages.push_back(localizedPage);
  auto localizedReport=sy::report(localizedDocument);CHECK(localizedReport.find("بلوک پیکسلی تکراری")!=std::string::npos);CHECK(localizedReport.find("جدول‌ها، متن چاپی")!=std::string::npos);CHECK(localizedReport.find("احتمال کالیبره‌شده نیست")!=std::string::npos);
 #ifdef _WIN32
- auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==3);
+ auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==4);
  CHECK(isolatedJpeg.engine_results[0].evidence==quant.evidence&&isolatedJpeg.engine_results[0].settings==quant.settings);
  CHECK(isolatedJpeg.engine_results[1].evidence==exifMissing.evidence&&isolatedJpeg.engine_results[1].status==exifMissing.status);
  CHECK(isolatedJpeg.engine_results[2].evidence==dctPeriodicity.evidence&&isolatedJpeg.engine_results[2].status==dctPeriodicity.status);
@@ -140,12 +167,12 @@ int main(){
  }
  std::vector<unsigned char> firstCompression;CHECK(cv::imencode(".jpg",textured,firstCompression,{cv::IMWRITE_JPEG_QUALITY,75}));
  auto singleDctPath=base/"dct-single.jpg";{std::ofstream f(singleDctPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(firstCompression.data()),static_cast<std::streamsize>(firstCompression.size()))));}
- auto singleDctDoc=sy::inspect(singleDctPath);CHECK(singleDctDoc.engine_results.size()==3);
+ auto singleDctDoc=sy::inspect(singleDctPath);CHECK(singleDctDoc.engine_results.size()==4);
  CHECK(singleDctDoc.engine_results[2].id=="jpeg-dct-histogram-periodicity"&&singleDctDoc.engine_results[2].status==sy::EngineStatus::analyzed&&singleDctDoc.engine_results[2].raw_signal.has_value());
  auto decodedCompression=cv::imdecode(firstCompression,cv::IMREAD_COLOR);CHECK(!decodedCompression.empty());
  std::vector<unsigned char> secondCompression;CHECK(cv::imencode(".jpg",decodedCompression,secondCompression,{cv::IMWRITE_JPEG_QUALITY,95}));
  auto doubleDctPath=base/"dct-double.jpg";{std::ofstream f(doubleDctPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(secondCompression.data()),static_cast<std::streamsize>(secondCompression.size()))));}
- auto doubleDctDoc=sy::inspect(doubleDctPath);CHECK(doubleDctDoc.engine_results.size()==3);
+ auto doubleDctDoc=sy::inspect(doubleDctPath);CHECK(doubleDctDoc.engine_results.size()==4);
  CHECK(doubleDctDoc.engine_results[2].id=="jpeg-dct-histogram-periodicity"&&doubleDctDoc.engine_results[2].status==sy::EngineStatus::analyzed&&doubleDctDoc.engine_results[2].raw_signal.has_value());
  auto invalidJpeg=jpegBytes;const auto markerOffset=static_cast<size_t>(dqt-jpegBytes.begin());CHECK(markerOffset+6<invalidJpeg.size());
  invalidJpeg[markerOffset+5]=0;auto badJpeg=base/"zero-quantization.jpg";
@@ -182,7 +209,7 @@ int main(){
  };
  auto littleExifBytes=makeExifJpeg(true);auto littleExifPath=base/"exif-little.jpg";
  {std::ofstream f(littleExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(littleExifBytes.data()),static_cast<std::streamsize>(littleExifBytes.size()))));}
- auto littleExifDoc=sy::inspect(littleExifPath);CHECK(littleExifDoc.hash==sy::sha256(littleExifBytes));CHECK(littleExifDoc.engine_results.size()==3);
+ auto littleExifDoc=sy::inspect(littleExifPath);CHECK(littleExifDoc.hash==sy::sha256(littleExifBytes));CHECK(littleExifDoc.engine_results.size()==4);
  const auto& exifResult=littleExifDoc.engine_results[1];CHECK(exifResult.id=="jpeg-exif-metadata"&&exifResult.status==sy::EngineStatus::analyzed);
  auto hasExifEvidence=[&](std::string_view expected){return std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[&](const auto& item){return item.find(expected)!=std::string::npos;});};
  CHECK(hasExifEvidence("Make=Acme")&&hasExifEvidence("Model=Model-X")&&hasExifEvidence("Software=Editor"));
@@ -195,7 +222,7 @@ int main(){
  CHECK(std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos&&item.find("entry-byte-offset=70")!=std::string::npos&&item.find("value-byte-offset=78")!=std::string::npos;}));
  CHECK(sy::report(littleExifDoc).find("jpeg-exif-metadata v1.0")!=std::string::npos);
 #ifdef _WIN32
- auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==3);
+ auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==4);
  CHECK(isolatedExif.engine_results[1].evidence==exifResult.evidence&&isolatedExif.engine_results[1].status==exifResult.status);
 #endif
  auto bigExifBytes=makeExifJpeg(false);auto bigExifPath=base/"exif-big.jpg";

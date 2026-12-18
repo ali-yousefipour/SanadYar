@@ -6,6 +6,7 @@
   "libjpeg-turbo",
   {"name":"opencv4","default-features":false,"features":["jpeg","png","tiff","dnn","calib3d"]},
   "tesseract",
-  "qpdf"
+  "qpdf",
+  "nu-book-zxing-cpp"
  ]
 }

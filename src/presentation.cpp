@@ -29,6 +29,11 @@ FindingDescription describeFinding(const Region& region) {
                 "یک بلوک ۳۲×۳۲ پیکسلی روی شبکهٔ ثابت، با بلوک دیگری از همین تصویر دقیقاً یکسان است.",
                 "جدول‌ها، متن چاپی، مهرها و نقش‌های تکراری ممکن است طبیعی باشند. این روش جابه‌جایی، چرخش یا تغییر مقیاس را پیدا نمی‌کند."};
     }
+    if (region.engine == "zxing-barcode") {
+        return {"کد QR یا بارکد رمزگشایی‌شده",
+                "این ناحیه به‌عنوان یک نماد قابل‌خواندن شناسایی شد و محتوای رمزگذاری‌شده از تصویر استخراج شد.",
+                "رمزگشایی، امضای دیجیتال یا اعتبار شناسه را بررسی نمی‌کند و با مرجع صادرکننده تطبیق نمی‌دهد؛ کد معتبر هم می‌تواند روی سند جعلی کپی شود. این نشانگر امتیاز دستکاری ندارد. payload ممکن است خصوصی باشد و در گزارش محلی ثبت می‌شود."};
+    }
     if (startsWith(region.engine, "copy-move-sift-v1-pair-")) {
         return {"جفت ناحیهٔ مشابه (SIFT)",
                 "ویژگی‌های تصویری دو ناحیه با تبدیل هندسی محدود، جفت مشابهی ساخته‌اند؛ ترتیب A و B مبدأ را مشخص نمی‌کند.",
@@ -52,6 +57,8 @@ std::string engineDisplayName(std::string_view id) {
     if (id == "chroma") return "ناهمخوانی رنگ موضعی";
     if (id == "jpeg-ela") return "ناهمخوانی بازفشرده‌سازی JPEG";
     if (id == "exact-copy") return "بلوک پیکسلی تکراری";
+    if (id == "zxing-barcode-reader") return "خوانش QR و بارکد (ZXing-C++)";
+    if (id == "zxing-barcode") return "کد QR یا بارکد رمزگشایی‌شده";
     if (startsWith(id, "copy-move-sift-v1-pair-")) return "جفت ناحیهٔ مشابه (SIFT)";
     return std::string(id);
 }
@@ -63,6 +70,8 @@ std::string engineSummary(std::string_view id) {
         return "چند فیلد منتخب EXIF و محل بایتی آن‌ها را استخراج می‌کند. فراداده احراز نشده است و می‌تواند حذف، تغییر یا از فایل دیگری کپی شده باشد.";
     if (id == "jpeg-dct-histogram-periodicity")
         return "یک آمارهٔ خام و بی‌واحد از تناوب ضرایب JPEG را ثبت می‌کند. این آماره classifier، آستانهٔ تصمیم یا احتمال جعل نیست.";
+    if (id == "zxing-barcode-reader")
+        return "خوانش آفلاین QR و قالب‌های پشتیبانی‌شدهٔ بارکد را انجام می‌دهد و محل نماد و محتوای رمزگشایی‌شده را ثبت می‌کند. هیچ استعلام یا سنجش اصالت انجام نمی‌شود.";
     return "روش فنی، نتیجهٔ خام و محدودیت‌های آن را برای بازبینی ثبت می‌کند.";
 }
 
@@ -77,6 +86,21 @@ std::string engineStatusLabel(EngineStatus status) {
 }
 
 std::string localizeNote(std::string_view note) {
+    constexpr std::string_view barcodePayload = "ZXing QR/barcode payload (unverified): ";
+    if (startsWith(note, barcodePayload))
+        return "محتوای رمزگشایی‌شدهٔ QR/بارکد (اعتبارسنجی‌نشده): " + std::string(note.substr(barcodePayload.size()));
+    constexpr std::string_view barcodePayloadWithFormat = "ZXing QR/barcode payload (unverified) [";
+    if (startsWith(note, barcodePayloadWithFormat)) {
+        const auto separator = note.find("]: ", barcodePayloadWithFormat.size());
+        if (separator != std::string_view::npos)
+            return "محتوای رمزگشایی‌شدهٔ QR/بارکد (اعتبارسنجی‌نشده؛ قالب " +
+                   std::string(note.substr(barcodePayloadWithFormat.size(), separator - barcodePayloadWithFormat.size())) +
+                   "): " + std::string(note.substr(separator + 3));
+    }
+    if (note == "ZXing barcode scan skipped because the document symbol cap was reached.")
+        return "به‌دلیل رسیدن به سقف تعداد کدها، این صفحه اسکن نشد.";
+    if (note == "ZXing barcode decoding could not complete on this page.")
+        return "خواندن QR/بارکد در این صفحه کامل نشد.";
     if (note == "Indicators are not a verdict. Repeated forms, stamps, compression, scanner and paper variations may cause alerts.")
         return "نشانگرها حکم قطعی نیستند. فرم‌های تکراری، مهر، فشرده‌سازی و تفاوت اسکنر یا کاغذ ممکن است هشدار ایجاد کنند.";
     if (note == "No alert does not establish authenticity. Rescanning and low resolution can erase evidence.")

@@ -284,6 +284,9 @@ void show(HWND window) {
     SetWindowTextW(fileInfo, info.c_str());
 
     std::wstring body;
+    const bool barcodeDecoded = std::any_of(page.notes.begin(), page.notes.end(), [](const auto& note) {
+        return note.rfind("ZXing QR/barcode payload (unverified)", 0) == 0;
+    });
     if (selectedFinding >= 0 && static_cast<std::size_t>(selectedFinding) < page.regions.size()) {
         const auto& region = page.regions[static_cast<std::size_t>(selectedFinding)];
         const auto explanation = sy::describeFinding(region);
@@ -292,19 +295,14 @@ void show(HWND window) {
                L"\r\n\r\nمحدوده: ستون " + number(region.x) + L"، ردیف " + number(region.y) +
                L"، پهنا " + number(region.w) + L" و ارتفاع " + number(region.h) + L" پیکسل" +
                L"\r\nشناسهٔ موتور: " + wstr(region.engine);
-        if (region.engine != "exact-copy") {
+        if (region.engine != "exact-copy" && region.engine != "zxing-barcode") {
             std::ostringstream raw;
             raw.setf(std::ios::fixed);
             raw.precision(3);
             raw << region.signal;
             body += L"\r\nمقدار سیگنال خام: " + wstr(raw.str()) + L" (بی‌واحد؛ احتمال جعل نیست)";
         }
-        for (const auto& note : page.notes) {
-            if (note.rfind("Copy-move SIFT v1 candidate ", 0) == 0) {
-                body += L"\r\n\r\nیادداشت تکمیلی: " + wstr(sy::localizeNote(note));
-                break;
-            }
-        }
+        appendLocalizedNotes(body, page.notes, region.engine == "zxing-barcode" ? 64 : 12);
     } else {
         body = page.evaluable
             ? L"در این صفحه ناحیه‌ای از آستانه‌های فعلی عبور نکرد. این نتیجه، نبود دستکاری را ثابت نمی‌کند."
@@ -315,7 +313,9 @@ void show(HWND window) {
 
     std::wstring statusText = page.evaluable
         ? L"تحلیل صفحه انجام شد  ·  نشانگرهای فنی: " + number(page.regions.size())
-        : L"دادهٔ کافی برای مقایسهٔ ناحیه‌ای این صفحه موجود نبود.";
+        : barcodeDecoded
+            ? L"کد QR/بارکد رمزگشایی شد  ·  دادهٔ کافی برای مقایسهٔ پیکسلی نبود."
+            : L"دادهٔ کافی برای مقایسهٔ ناحیه‌ای این صفحه موجود نبود.";
     statusText += L"  ·  نتیجه، حکم قطعی نیست.";
     SetWindowTextW(footerStatus, statusText.c_str());
     InvalidateRect(window, nullptr, TRUE);
