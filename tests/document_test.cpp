@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "jpeg_dct.hpp"
 #include <opencv2/imgcodecs.hpp>
 #include <filesystem>
 #include <algorithm>
@@ -80,24 +81,70 @@ int main(){
  refused=false;try{sy::saveReport(occupied,"replacement");}catch(const std::runtime_error&){refused=true;}CHECK(refused);CHECK(fs::is_directory(occupied));
  for(const auto& entry:fs::directory_iterator(unicode))CHECK(!entry.path().filename().u8string().starts_with(u8".sanadyar-"));
  auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));auto jd=sy::inspect(j);CHECK(jd.format=="JPEG");
- CHECK(jd.engine_results.size()==2);const auto& quant=jd.engine_results[0];const auto& exifMissing=jd.engine_results[1];
+ CHECK(jd.engine_results.size()==3);const auto& quant=jd.engine_results[0];const auto& exifMissing=jd.engine_results[1];const auto& dctPeriodicity=jd.engine_results[2];
  CHECK(quant.id=="jpeg-quantization-tables"&&quant.version=="1.0");CHECK(quant.status==sy::EngineStatus::analyzed);
  CHECK(exifMissing.id=="jpeg-exif-metadata"&&exifMissing.status==sy::EngineStatus::insufficient_input);
+ CHECK(dctPeriodicity.id=="jpeg-dct-histogram-periodicity"&&dctPeriodicity.status==sy::EngineStatus::insufficient_input&&!dctPeriodicity.raw_signal);
  CHECK(!quant.evidence.empty()&&std::any_of(quant.evidence.begin(),quant.evidence.end(),[](const auto& item){return item.rfind("DQT id=",0)==0;}));
  CHECK(!quant.limitations.empty()&&quant.settings.size()==3);CHECK(sy::report(jd).find("zigzag-values=")!=std::string::npos);
 #ifdef _WIN32
- auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==2);
+ auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==3);
  CHECK(isolatedJpeg.engine_results[0].evidence==quant.evidence&&isolatedJpeg.engine_results[0].settings==quant.settings);
  CHECK(isolatedJpeg.engine_results[1].evidence==exifMissing.evidence&&isolatedJpeg.engine_results[1].status==exifMissing.status);
+ CHECK(isolatedJpeg.engine_results[2].evidence==dctPeriodicity.evidence&&isolatedJpeg.engine_results[2].status==dctPeriodicity.status);
 #endif
  std::vector<unsigned char> jpegBytes;{std::ifstream f(j,std::ios::binary);jpegBytes.assign(std::istreambuf_iterator<char>(f),{});}
  CHECK(jd.hash==sy::sha256(jpegBytes));
+ const std::array<unsigned char,2> truncatedJpeg{0xff,0xd8};
+ auto truncatedDct=sy::inspectJpegDctPeriodicity(truncatedJpeg);
+ CHECK(truncatedDct.status==sy::EngineStatus::insufficient_input&&!truncatedDct.raw_signal);
+ CHECK(std::any_of(truncatedDct.evidence.begin(),truncatedDct.evidence.end(),[](const auto& item){return item.find("DCT coefficient parsing incomplete:")!=std::string::npos;}));
+ // Reject an oversized JPEG raster after reading only its header and before coefficient arrays are allocated.
+ auto oversizedJpeg=jpegBytes;bool oversizedSofFound=false;
+ for(size_t offset=2;offset+9<oversizedJpeg.size();){
+  if(oversizedJpeg[offset]!=0xff){++offset;continue;}
+  while(offset<oversizedJpeg.size()&&oversizedJpeg[offset]==0xff)++offset;
+  if(offset>=oversizedJpeg.size())break;
+  const unsigned marker=oversizedJpeg[offset++];
+  if(marker==0xda||marker==0xd9)break;
+  if(marker==0xd8||marker==0x01||(marker>=0xd0&&marker<=0xd7))continue;
+  if(offset+1>=oversizedJpeg.size())break;
+  const size_t segmentLength=(size_t(oversizedJpeg[offset])<<8)|oversizedJpeg[offset+1];
+  if(segmentLength<2||segmentLength>oversizedJpeg.size()-offset)break;
+  const bool sof=(marker>=0xc0&&marker<=0xc3)||(marker>=0xc5&&marker<=0xc7)||
+                 (marker>=0xc9&&marker<=0xcb)||(marker>=0xcd&&marker<=0xcf);
+  if(sof&&segmentLength>=7){
+   const size_t widthOffset=offset+5;
+   oversizedJpeg[widthOffset]=0x2e;oversizedJpeg[widthOffset+1]=0xe1; // 12001 px
+   oversizedSofFound=true;break;
+  }
+  offset+=segmentLength;
+ }
+ CHECK(oversizedSofFound);
+ auto oversizedDct=sy::inspectJpegDctPeriodicity(oversizedJpeg);
+ CHECK(oversizedDct.status==sy::EngineStatus::insufficient_input&&!oversizedDct.raw_signal);
+ CHECK(std::any_of(oversizedDct.evidence.begin(),oversizedDct.evidence.end(),[](const auto& item){return item.find("dimensions exceed")!=std::string::npos;}));
  const std::array<unsigned char,2> dqtMarker{0xff,0xdb};auto dqt=std::search(jpegBytes.begin(),jpegBytes.end(),dqtMarker.begin(),dqtMarker.end());CHECK(dqt!=jpegBytes.end());
  const auto firstTableInfo=jpegBytes[static_cast<size_t>(dqt-jpegBytes.begin())+4];const unsigned firstPrecision=firstTableInfo>>4,firstTableId=firstTableInfo&15;CHECK(firstPrecision<=1&&firstTableId<=3);
  std::string expectedValues;size_t quantOffset=static_cast<size_t>(dqt-jpegBytes.begin())+5;
  for(size_t k=0;k<64;++k){if(k)expectedValues+=",";unsigned value=firstPrecision?((unsigned(jpegBytes[quantOffset])<<8)|jpegBytes[quantOffset+1]):jpegBytes[quantOffset];quantOffset+=firstPrecision?2:1;expectedValues+=std::to_string(value);}
  const std::string expectedValuesField="zigzag-values="+expectedValues;
  CHECK(std::any_of(quant.evidence.begin(),quant.evidence.end(),[&](const auto& item){return item.find("DQT id="+std::to_string(firstTableId)+" precision="+(firstPrecision?"16":"8")+"-bit ") == 0&&item.find(expectedValuesField)!=std::string::npos;}));
+ // High-frequency synthetic texture supplies a positive coefficient-sampling fixture.
+ cv::Mat textured(512,512,CV_8UC3);
+ for(int y=0;y<textured.rows;++y)for(int x=0;x<textured.cols;++x){
+  const unsigned value=(unsigned(x)*37u+unsigned(y)*73u+(unsigned(x)*unsigned(y)*17u)%251u)&255u;
+  textured.at<cv::Vec3b>(y,x)=cv::Vec3b(static_cast<unsigned char>(value),static_cast<unsigned char>((value*3u+unsigned(x)*11u)&255u),static_cast<unsigned char>((value*7u+unsigned(y)*19u)&255u));
+ }
+ std::vector<unsigned char> firstCompression;CHECK(cv::imencode(".jpg",textured,firstCompression,{cv::IMWRITE_JPEG_QUALITY,75}));
+ auto singleDctPath=base/"dct-single.jpg";{std::ofstream f(singleDctPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(firstCompression.data()),static_cast<std::streamsize>(firstCompression.size()))));}
+ auto singleDctDoc=sy::inspect(singleDctPath);CHECK(singleDctDoc.engine_results.size()==3);
+ CHECK(singleDctDoc.engine_results[2].id=="jpeg-dct-histogram-periodicity"&&singleDctDoc.engine_results[2].status==sy::EngineStatus::analyzed&&singleDctDoc.engine_results[2].raw_signal.has_value());
+ auto decodedCompression=cv::imdecode(firstCompression,cv::IMREAD_COLOR);CHECK(!decodedCompression.empty());
+ std::vector<unsigned char> secondCompression;CHECK(cv::imencode(".jpg",decodedCompression,secondCompression,{cv::IMWRITE_JPEG_QUALITY,95}));
+ auto doubleDctPath=base/"dct-double.jpg";{std::ofstream f(doubleDctPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(secondCompression.data()),static_cast<std::streamsize>(secondCompression.size()))));}
+ auto doubleDctDoc=sy::inspect(doubleDctPath);CHECK(doubleDctDoc.engine_results.size()==3);
+ CHECK(doubleDctDoc.engine_results[2].id=="jpeg-dct-histogram-periodicity"&&doubleDctDoc.engine_results[2].status==sy::EngineStatus::analyzed&&doubleDctDoc.engine_results[2].raw_signal.has_value());
  auto invalidJpeg=jpegBytes;const auto markerOffset=static_cast<size_t>(dqt-jpegBytes.begin());CHECK(markerOffset+6<invalidJpeg.size());
  invalidJpeg[markerOffset+5]=0;auto badJpeg=base/"zero-quantization.jpg";
  {std::ofstream f(badJpeg,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(invalidJpeg.data()),static_cast<std::streamsize>(invalidJpeg.size()))));}
@@ -133,7 +180,7 @@ int main(){
  };
  auto littleExifBytes=makeExifJpeg(true);auto littleExifPath=base/"exif-little.jpg";
  {std::ofstream f(littleExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(littleExifBytes.data()),static_cast<std::streamsize>(littleExifBytes.size()))));}
- auto littleExifDoc=sy::inspect(littleExifPath);CHECK(littleExifDoc.hash==sy::sha256(littleExifBytes));CHECK(littleExifDoc.engine_results.size()==2);
+ auto littleExifDoc=sy::inspect(littleExifPath);CHECK(littleExifDoc.hash==sy::sha256(littleExifBytes));CHECK(littleExifDoc.engine_results.size()==3);
  const auto& exifResult=littleExifDoc.engine_results[1];CHECK(exifResult.id=="jpeg-exif-metadata"&&exifResult.status==sy::EngineStatus::analyzed);
  auto hasExifEvidence=[&](std::string_view expected){return std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[&](const auto& item){return item.find(expected)!=std::string::npos;});};
  CHECK(hasExifEvidence("Make=Acme")&&hasExifEvidence("Model=Model-X")&&hasExifEvidence("Software=Editor"));
@@ -146,7 +193,7 @@ int main(){
  CHECK(std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos&&item.find("entry-byte-offset=70")!=std::string::npos&&item.find("value-byte-offset=78")!=std::string::npos;}));
  CHECK(sy::report(littleExifDoc).find("jpeg-exif-metadata v1.0")!=std::string::npos);
 #ifdef _WIN32
- auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==2);
+ auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==3);
  CHECK(isolatedExif.engine_results[1].evidence==exifResult.evidence&&isolatedExif.engine_results[1].status==exifResult.status);
 #endif
  auto bigExifBytes=makeExifJpeg(false);auto bigExifPath=base/"exif-big.jpg";

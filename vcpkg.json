@@ -3,6 +3,7 @@
  "version-string": "0.1.0",
  "dependencies": [
   "openssl",
+  "libjpeg-turbo",
   {"name":"opencv4","default-features":false,"features":["jpeg","png","tiff","dnn","calib3d"]},
   "tesseract",
   "qpdf"

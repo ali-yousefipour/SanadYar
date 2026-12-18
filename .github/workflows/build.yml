@@ -35,6 +35,8 @@ jobs:
         with:
           path: vcpkg-cache
           key: windows-vcpkg-${{ runner.os }}-${{ steps.vcpkg.outputs.revision }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            windows-vcpkg-${{ runner.os }}-${{ steps.vcpkg.outputs.revision }}-
       - name: Configure Windows build
         shell: pwsh
         run: |
@@ -182,7 +184,7 @@ jobs:
           & $cli $exifFixture $exifReport (Join-Path $portable 'tessdata')
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $exifReport)) { throw 'Packaged CLI EXIF fixture failed' }
           $exifHtml = Get-Content $exifReport -Raw -Encoding UTF8
-          foreach ($expected in @('header-byte-offset=12','Make=Test','entry-byte-offset=22, value-byte-offset=50','Orientation=6','entry-byte-offset=34, value-byte-offset=42')) {
+          foreach ($expected in @('header-byte-offset=12','Make=Test','entry-byte-offset=22, value-byte-offset=50','Orientation=6','entry-byte-offset=34, value-byte-offset=42','jpeg-dct-histogram-periodicity v1.0')) {
             if (!$exifHtml.Contains($expected)) { throw "Packaged EXIF report missing provenance: $expected" }
           }
           $exifInputHash = (Get-FileHash $exifFixture -Algorithm SHA256).Hash.ToLowerInvariant()
