@@ -1,11 +1,14 @@
 # Change log
 
-## Unreleased — experimental JPEG DCT statistic
+## Stage 03 Preview — experimental JPEG DCT periodicity (2026-12-18)
 
 - Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.
 - Moved the libjpeg error/`longjmp` reader into a C translation unit and spread the 150,000-block sampling cap uniformly over the component grid.
 - Added synthetic histogram controls and JPEG coefficient-reader fixtures, including an oversized-dimension guard before coefficient arrays are read.
-- Preserve the vcpkg binary cache across dependency-manifest changes by restoring only the same toolchain revision's cache prefix; vcpkg still verifies each package ABI before reuse.
+- Preserved the vcpkg binary cache across dependency-manifest changes by restoring only the same toolchain revision's cache prefix; vcpkg still verifies each package ABI before reuse.
+- PR #12 was squash-merged as `b1e30a9db1350a654c4ca5c8c577be502d721694`; main [Run #64](https://github.com/ali-yousefipour/SanadYar/actions/runs/50217166600) passed Core 3/3, Windows CTest 6/6, portable CLI/OCR, and GUI lifecycle.
+- Published [`v0.1.0-preview.b1e30a9db1350a654c4ca5c8c577be502d721694`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.b1e30a9db1350a654c4ca5c8c577be502d721694). The ZIP is 23,806,731 bytes with SHA-256 `a1a3a2721ef29dc2a459b7a34b997be9962647f4918e97463f3ca933032fb3ab`; the downloaded file matched GitHub's asset digest and `SHA256SUMS.txt`.
+- The released CLI processed a synthetic JPEG under a Persian Unicode path and recorded the DCT engine plus the exact input SHA-256. Synthetic checks do not establish field accuracy; this is a Preview, not a stable release.
 
 ## Stage 03 Preview — EXIF byte provenance
 
