@@ -1,5 +1,16 @@
 # Change log
 
+## Stage 08 Preview — Persian forensic review workspace (2026-12-18)
+
+- Reworked the native Win32 window into a right-to-left review workspace with a document preview, page selector, technical-finding list, Persian per-finding explanation/limitation, and a distinct selected-region outline.
+- Added per-monitor DPI handling, `Ctrl+O`/`Ctrl+S`/`Esc` shortcuts, Persian progress and error text, and a one-page preview buffer to avoid rebuilding the display bitmap on every repaint.
+- Reworked HTML reports to explain each image region in Persian while keeping stable engine IDs, raw values, settings, and evidence available for technical review.
+- Added Persian presentation checks and a packaged CLI report assertion. Runs #69 through #72 passed the Core (4/4) and Windows (7/7) CTest suites, Release build, packaged CLI/OCR checks, and native-window lifecycle check.
+- A local screenshot exposed truncated toolbar/overlay labels at the default window size; the follow-up widens those controls. Interactive synthetic-image selection and report-save verification remain pending.
+- Pinned checkout v7.0.1, cache v6.1.0, upload-artifact v7.0.2, and download-artifact v8.0.2 to their full commit SHAs; each selected release declares the Node.js 24 runtime.
+- Replaced deprecated C++20 `filesystem::u8path` calls with explicit UTF-8 path construction and made two `uint8_t` synthetic-fixture conversions explicit; run #72 no longer showed those warnings.
+- This change does not alter detector algorithms or establish improved field accuracy. The native UI still lacks zoom/pan, side-by-side comparison, and independent Narrator/high-contrast verification.
+
 ## Stage 03 Preview — experimental JPEG DCT periodicity (2026-12-18)
 
 - Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.

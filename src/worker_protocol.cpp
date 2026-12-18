@@ -84,6 +84,13 @@ std::string pathUtf8(const std::filesystem::path& path) {
     return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
 }
 
+std::filesystem::path pathFromUtf8(std::string_view bytes) {
+    std::u8string value;
+    value.reserve(bytes.size());
+    for (const unsigned char byte : bytes) value.push_back(static_cast<char8_t>(byte));
+    return std::filesystem::path(std::move(value));
+}
+
 void checkCount(std::uint32_t count, std::size_t cap, std::size_t remaining, std::size_t minimumBytes) {
     if (count > cap || (minimumBytes && count > remaining / minimumBytes))
         throw std::runtime_error("Invalid worker collection length");
@@ -162,9 +169,9 @@ Request decodeRequest(std::span<const std::uint8_t> bytes) {
     auto tessdata = reader.string(maxRequestPathBytes);
     auto model = reader.string(maxRequestPathBytes);
     if (!reader.done() || input.empty()) throw std::runtime_error("Invalid worker request fields");
-    request.input = std::filesystem::u8path(input);
-    request.tessdata = std::filesystem::u8path(tessdata);
-    request.model = std::filesystem::u8path(model);
+    request.input = pathFromUtf8(input);
+    request.tessdata = pathFromUtf8(tessdata);
+    request.model = pathFromUtf8(model);
     return request;
 }
 

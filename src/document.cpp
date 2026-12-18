@@ -1,6 +1,7 @@
 #include "document.hpp"
 #include "copy_move.hpp"
 #include "jpeg_dct.hpp"
+#include "presentation.hpp"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -13,7 +14,9 @@
 #include <memory>
 #include <cctype>
 #include <sstream>
+#include <iomanip>
 #include <stdexcept>
+#include <string_view>
 #include <openssl/rand.h>
 #include <array>
 #include <chrono>
@@ -42,6 +45,11 @@ std::vector<uint8_t> read(const fs::path& p,size_t cap){
  std::vector<uint8_t> b(static_cast<size_t>(n));f.seekg(0);if(!f.read(reinterpret_cast<char*>(b.data()),n))throw std::runtime_error("Input read failed");return b;
 }
 std::string u8(const fs::path& p){auto s=p.u8string();return {s.begin(),s.end()};}
+fs::path pathFromUtf8(std::string_view bytes){
+ std::u8string value;value.reserve(bytes.size());
+ for(const unsigned char byte:bytes)value.push_back(static_cast<char8_t>(byte));
+ return fs::path(std::move(value));
+}
 Image rgb(const cv::Mat& bgr){
  if(bgr.empty()||bgr.type()!=CV_8UC3||uint64_t(bgr.cols)*bgr.rows>24000000)throw std::runtime_error("Invalid or oversized decoded image");
  cv::Mat r;cv::cvtColor(bgr,r,cv::COLOR_BGR2RGB);return {r.cols,r.rows,std::vector<uint8_t>(r.data,r.data+r.total()*3)};
@@ -51,7 +59,7 @@ bool readTessdataFile(const char* filename,std::vector<char>* data){
  try{
   // Tesseract's default reader uses narrow file APIs on Windows. The C++20
   // filesystem path overload keeps UTF-8 tessdata paths native on Windows.
-  std::ifstream input(fs::u8path(filename),std::ios::binary|std::ios::ate);
+  std::ifstream input(pathFromUtf8(filename),std::ios::binary|std::ios::ate);
   if(!input)return false;
   const auto end=input.tellg();if(end==std::ifstream::pos_type(-1))return false;
   const auto length=static_cast<std::streamoff>(end);
@@ -354,29 +362,90 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
  control.checkpoint();return d;
 }
 std::string report(const Document& d){
- std::ostringstream s;s<<"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>گزارش سندیار</title><style>body{font-family:Tahoma,sans-serif;margin:32px;line-height:1.75;color:#222}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px}code{overflow-wrap:anywhere;direction:ltr;display:block}pre{white-space:pre-wrap}</style><h1>گزارش تحلیل سندیار</h1><p>نتیجه نشانگرهای فنی است و اصالت یا جعل را اثبات نمی‌کند.</p><p>SHA-256: <code>"<<escape(d.hash)<<"</code></p><p>Format: "<<escape(d.format)<<"</p><ul>";
- for(auto& n:d.notes)s<<"<li dir='auto'>"<<escape(n)<<"</li>";s<<"</ul>";
+ std::ostringstream s;
+ s<<"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'>"
+    "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\">"
+    "<title>گزارش بررسی سندیار</title><style>"
+    "body{font-family:Tahoma,'Segoe UI',sans-serif;max-width:1180px;margin:32px auto;padding:0 24px;line-height:1.85;color:#182230;background:#f3f6fa}"
+    ".card{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:20px;margin:16px 0}"
+    ".notice{border-right:4px solid #2563eb;background:#eef4ff;padding:12px 16px}"
+    "h1,h2,h3{line-height:1.4}h1{font-size:28px}h2{font-size:21px;margin-top:30px}h3{font-size:17px}"
+    "table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #dce2ea;padding:9px;vertical-align:top;text-align:right}th{background:#edf2f7}"
+    ".raw,code{font-family:Consolas,'Courier New',monospace;direction:ltr;text-align:left;overflow-wrap:anywhere}"
+    ".raw{white-space:pre-wrap;background:#f6f8fb;padding:8px;border-radius:5px}pre{white-space:pre-wrap}.ocr{direction:rtl;text-align:right;unicode-bidi:plaintext}small{color:#4b5b6d}details{margin-top:12px}summary{cursor:pointer;color:#34465b}"
+    ".caution{color:#39495b;background:#f5f7fa;padding:10px 12px;border-radius:5px}.muted{color:#4b5b6d}"
+    "</style><main><h1>گزارش بررسی فنی سند</h1>"
+    "<p class='notice'>این گزارش فقط نشانگرهای فنی و محدودیت آن‌ها را ثبت می‌کند. خروجی به‌تنهایی اصالت یا جعل را اثبات نمی‌کند و مقدار سیگنال‌ها احتمال نیست.</p>"
+    "<section class='card'><h2>مشخصات ورودی</h2><p>قالب: <bdi dir='ltr'>"<<escape(d.format)<<"</bdi></p>"
+    "<p>هش SHA-256 بایت‌های ورودی:</p><code class='raw'>"<<escape(d.hash)<<"</code></section>";
+
+ auto writeNotes=[&](const std::vector<std::string>& notes){
+  if(notes.empty())return;
+  s<<"<ul>";
+  for(const auto& note:notes){
+   const auto localized=localizeNote(note);
+   s<<"<li>"<<escape(localized);
+   if(localized!=note)s<<" <details><summary>متن خام ثبت‌شده</summary><code class='raw'>"<<escape(note)<<"</code></details>";
+   s<<"</li>";
+  }
+  s<<"</ul>";
+ };
+
+ if(!d.notes.empty()){
+  s<<"<section class='card'><h2>یادداشت‌های سند</h2>";
+  writeNotes(d.notes);
+  s<<"</section>";
+ }
  if(!d.engine_results.empty()){
-  s<<"<h2>خروجی ساختاری موتورها</h2>";
+  s<<"<h2>روش‌ها و خروجی فنی</h2>";
   for(const auto& e:d.engine_results){
-   const char* status=e.status==EngineStatus::analyzed?"analyzed":e.status==EngineStatus::not_applicable?"not_applicable":e.status==EngineStatus::insufficient_input?"insufficient_input":"unavailable";
-   s<<"<section><h3 dir='ltr'>"<<escape(e.id)<<" v"<<escape(e.version)<<"</h3><p dir='ltr'>Status: "<<status<<" — elapsed: "<<e.elapsed_ms<<" ms";
-   if(e.page_index)s<<" — page: "<<(*e.page_index+1);
-   if(e.raw_signal)s<<" — raw signal: "<<*e.raw_signal<<" ("<<escape(e.signal_description)<<")";
-   else s<<" — raw signal: not reported";
-   if(e.region)s<<" — region: "<<e.region->x<<","<<e.region->y<<" "<<e.region->w<<"x"<<e.region->h;
+   s<<"<section class='card'><h3>"<<escape(engineDisplayName(e.id))<<"</h3>"
+    <<"<p>شناسه و نسخه: <code dir='ltr'>"<<escape(e.id)<<" v"<<escape(e.version)<<"</code></p>"
+    <<"<p>خلاصه: "<<escape(engineSummary(e.id))<<"</p>"
+    <<"<p>وضعیت: "<<escape(engineStatusLabel(e.status))<<"</p>"
+    <<"<p class='muted'>زمان اجرا: <bdi dir='ltr'>"<<e.elapsed_ms<<" ms</bdi>";
+   if(e.page_index)s<<" · صفحهٔ "<<(*e.page_index+1);
    s<<"</p>";
-   if(!e.settings.empty()){s<<"<h4>Settings</h4><ul dir='ltr'>";for(const auto& [key,value]:e.settings)s<<"<li><code>"<<escape(key)<<"</code>: <code>"<<escape(value)<<"</code></li>";s<<"</ul>";}
-   if(!e.evidence.empty()){s<<"<h4>Evidence</h4><ul dir='ltr'>";for(const auto& item:e.evidence)s<<"<li><code>"<<escape(item)<<"</code></li>";s<<"</ul>";}
-   if(!e.limitations.empty()){s<<"<h4>Limitations</h4><ul dir='auto'>";for(const auto& item:e.limitations)s<<"<li>"<<escape(item)<<"</li>";s<<"</ul>";}
+   if(e.raw_signal){
+    s<<"<p>مقدار سیگنال خام (احتمال نیست): <bdi dir='ltr'>"<<std::setprecision(8)<<*e.raw_signal
+     <<"</bdi></p><p class='muted'>"<<escape(e.signal_description)<<"</p>";
+   }
+   if(e.region){
+    const auto explanation=describeFinding(*e.region);
+    s<<"<div><b>شرح ناحیه:</b> "<<escape(explanation.explanation)<<"<p class='caution'>"
+     <<escape(explanation.caution)<<"</p><p>مختصات: <bdi dir='ltr'>x="<<e.region->x<<", y="<<e.region->y
+     <<", w="<<e.region->w<<", h="<<e.region->h<<"</bdi></p></div>";
+   }
+   if(!e.settings.empty()||!e.evidence.empty()||!e.limitations.empty()){
+    s<<"<details><summary>تنظیمات، شواهد و محدودیت‌های خام موتور</summary>";
+    if(!e.settings.empty()){s<<"<h4>تنظیمات ثبت‌شده</h4><ul>";for(const auto& [key,value]:e.settings)s<<"<li><code dir='ltr'>"<<escape(key)<<"</code>: <code class='raw'>"<<escape(value)<<"</code></li>";s<<"</ul>";}
+    if(!e.evidence.empty()){s<<"<h4>شواهد فنی خام</h4><ul>";for(const auto& item:e.evidence)s<<"<li><code class='raw'>"<<escape(item)<<"</code></li>";s<<"</ul>";}
+    if(!e.limitations.empty()){s<<"<h4>محدودیت‌های خام موتور</h4><ul>";for(const auto& item:e.limitations)s<<"<li dir='auto'>"<<escape(item)<<"</li>";s<<"</ul>";}
+    s<<"</details>";
+   }
    s<<"</section>";
   }
  }
- for(size_t i=0;i<d.pages.size();++i){auto& p=d.pages[i];s<<"<h2>صفحه "<<i+1<<"</h2><p dir='ltr'>"<<p.width<<" × "<<p.height<<" px — "<<(p.evaluable?"Comparable tiles available":"Insufficient evidence")<<"</p><ul>";
- for(auto& n:p.notes)s<<"<li dir='auto'>"<<escape(n)<<"</li>";s<<"</ul><table dir='ltr'><tr><th>Engine</th><th>X</th><th>Y</th><th>W</th><th>H</th><th>Signal (not probability)</th></tr>";
- for(auto& r:p.regions)s<<"<tr><td>"<<escape(r.engine)<<"</td><td>"<<r.x<<"</td><td>"<<r.y<<"</td><td>"<<r.w<<"</td><td>"<<r.h<<"</td><td>"<<r.signal<<"</td></tr>";
- s<<"</table>";if(i<d.ocr.size()&&!d.ocr[i].empty())s<<"<h3>متن استخراج‌شده (نیازمند بازبینی)</h3><pre dir='auto'>"<<escape(d.ocr[i])<<"</pre>";
- }return s.str()+"</html>";
+ for(size_t i=0;i<d.pages.size();++i){
+  const auto& p=d.pages[i];
+  s<<"<section class='card'><h2>صفحهٔ "<<i+1<<"</h2><p>ابعاد: <bdi dir='ltr'>"<<p.width<<" × "<<p.height
+   <<" px</bdi> · وضعیت: "<<(p.evaluable?"مقایسهٔ ناحیه‌ای انجام شد":"دادهٔ کافی برای مقایسهٔ ناحیه‌ای نبود")
+   <<" · تعداد نشانگرها: "<<p.regions.size()<<"</p>";
+  writeNotes(p.notes);
+  s<<"<table><thead><tr><th>روش</th><th>مختصات</th><th>شرح فارسی</th><th>محدودیت</th><th>سیگنال خام</th></tr></thead><tbody>";
+  for(const auto& r:p.regions){
+   const auto explanation=describeFinding(r);
+   s<<"<tr><td>"<<escape(explanation.title)<<"<br><small><code dir='ltr'>"<<escape(r.engine)<<"</code></small></td>"
+    <<"<td><bdi dir='ltr'>x="<<r.x<<", y="<<r.y<<"<br>w="<<r.w<<", h="<<r.h<<"</bdi></td>"
+    <<"<td>"<<escape(explanation.explanation)<<"</td><td>"<<escape(explanation.caution)<<"</td>"
+    <<"<td><bdi dir='ltr'>"<<std::setprecision(8)<<r.signal
+    <<"</bdi><br><small>عدد خام و بی‌واحد؛ احتمال کالیبره‌شده نیست.</small></td></tr>";
+  }
+  s<<"</tbody></table>";
+  if(i<d.ocr.size()&&!d.ocr[i].empty())s<<"<h3>متن استخراج‌شدهٔ OCR (نیازمند بازبینی)</h3><pre class='ocr' dir='auto'>"<<escape(d.ocr[i])<<"</pre>";
+  s<<"</section>";
+ }
+ return s.str()+"</main></html>";
 }
 void saveReport(const fs::path& p,const std::string& content){
  // Publish only a fully written report, using a same-directory exclusive temporary

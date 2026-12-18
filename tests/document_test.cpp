@@ -29,7 +29,7 @@ int main(){
  auto p=base/"sample.png";
  cv::Mat im(320,320,CV_8UC3,cv::Scalar(230,230,230));CHECK(cv::imwrite(p.string(),im));
  auto d=sy::inspect(p);CHECK(d.hash.size()==64);CHECK(d.format=="PNG");CHECK(d.pages.size()==1);CHECK(d.pages[0].regions.empty());
- auto hash=d.hash;auto report=sy::report(d);CHECK(report.find(hash)!=std::string::npos);
+ auto hash=d.hash;auto report=sy::report(d);CHECK(report.find(hash)!=std::string::npos);CHECK(report.find("گزارش بررسی فنی سند")!=std::string::npos);
  auto output=base/"report.html";fs::remove(output);sy::saveReport(output,report);CHECK(fs::file_size(output)==report.size());
  bool refused=false;try{sy::saveReport(p,report);}catch(...){refused=true;}CHECK(refused);CHECK(sy::inspect(p).hash==hash);
  // Exercise filesystem Unicode paths without relying on OpenCV narrow filename APIs.
@@ -86,7 +86,9 @@ int main(){
  CHECK(exifMissing.id=="jpeg-exif-metadata"&&exifMissing.status==sy::EngineStatus::insufficient_input);
  CHECK(dctPeriodicity.id=="jpeg-dct-histogram-periodicity"&&dctPeriodicity.status==sy::EngineStatus::insufficient_input&&!dctPeriodicity.raw_signal);
  CHECK(!quant.evidence.empty()&&std::any_of(quant.evidence.begin(),quant.evidence.end(),[](const auto& item){return item.rfind("DQT id=",0)==0;}));
- CHECK(!quant.limitations.empty()&&quant.settings.size()==3);CHECK(sy::report(jd).find("zigzag-values=")!=std::string::npos);
+ CHECK(!quant.limitations.empty()&&quant.settings.size()==3);auto jpegReport=sy::report(jd);CHECK(jpegReport.find("zigzag-values=")!=std::string::npos);CHECK(jpegReport.find("جدول‌های کوانتیزه‌سازی JPEG")!=std::string::npos);
+ sy::Document localizedDocument;sy::Page localizedPage;localizedPage.width=320;localizedPage.height=320;localizedPage.evaluable=true;localizedPage.regions.push_back({64,96,32,32,"exact-copy",1.0});localizedDocument.pages.push_back(localizedPage);
+ auto localizedReport=sy::report(localizedDocument);CHECK(localizedReport.find("بلوک پیکسلی تکراری")!=std::string::npos);CHECK(localizedReport.find("جدول‌ها، متن چاپی")!=std::string::npos);CHECK(localizedReport.find("احتمال کالیبره‌شده نیست")!=std::string::npos);
 #ifdef _WIN32
  auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==3);
  CHECK(isolatedJpeg.engine_results[0].evidence==quant.evidence&&isolatedJpeg.engine_results[0].settings==quant.settings);

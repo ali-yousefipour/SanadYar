@@ -1,0 +1,140 @@
+#include "presentation.hpp"
+
+namespace sy {
+
+namespace {
+bool startsWith(std::string_view value, std::string_view prefix) {
+    return value.size() >= prefix.size() && value.substr(0, prefix.size()) == prefix;
+}
+} // namespace
+
+FindingDescription describeFinding(const Region& region) {
+    if (region.engine == "noise") {
+        return {"ناهمخوانی الگوی نویز",
+                "میزان تغییرات ریز بافت این ناحیه با بخش‌های هم‌روشنایی و هم‌لبهٔ تصویر تفاوت دارد.",
+                "این اختلاف ممکن است از بافت کاغذ، نور، اسکن، فشرده‌سازی یا ویرایش ناشی شود و به‌تنهایی دستکاری را نشان نمی‌دهد."};
+    }
+    if (region.engine == "chroma") {
+        return {"ناهمخوانی رنگ موضعی",
+                "دامنهٔ اختلاف کانال‌های رنگی این ناحیه با نواحی تصویریِ قابل‌مقایسه متفاوت است.",
+                "مهر، چاپ رنگی، بازتاب نور، تراز سفیدی و تفاوت اسکنر نیز می‌توانند چنین الگویی بسازند."};
+    }
+    if (region.engine == "jpeg-ela") {
+        return {"ناهمخوانی در بازفشرده‌سازی JPEG",
+                "پس از بازفشرده‌سازی کنترل‌شده، تغییر پیکسل‌های این ناحیه با نواحی هم‌ردهٔ تصویر فرق دارد.",
+                "ELA به کیفیت و تاریخچهٔ ذخیره‌سازی وابسته است؛ اختلاف آن نه محل ویرایش را ثابت می‌کند و نه اصالت بخش‌های دیگر را."};
+    }
+    if (region.engine == "exact-copy") {
+        return {"بلوک پیکسلی تکراری",
+                "یک بلوک ۳۲×۳۲ پیکسلی روی شبکهٔ ثابت، با بلوک دیگری از همین تصویر دقیقاً یکسان است.",
+                "جدول‌ها، متن چاپی، مهرها و نقش‌های تکراری ممکن است طبیعی باشند. این روش جابه‌جایی، چرخش یا تغییر مقیاس را پیدا نمی‌کند."};
+    }
+    if (startsWith(region.engine, "copy-move-sift-v1-pair-")) {
+        return {"جفت ناحیهٔ مشابه (SIFT)",
+                "ویژگی‌های تصویری دو ناحیه با تبدیل هندسی محدود، جفت مشابهی ساخته‌اند؛ ترتیب A و B مبدأ را مشخص نمی‌کند.",
+                "بافت یا اجزای تکرارشونده ممکن است جفت مشابه ایجاد کنند. این نشانگر به‌تنهایی کپی‌شدن یا جعل را اثبات نمی‌کند."};
+    }
+    if (region.engine == "onnx-patch-model") {
+        return {"خروجی مدل محلی آزمایشی",
+                "مدل محلی برای این ناحیه یک مقدار خام برگردانده است.",
+                "مدل آموزشی معتبر همراه برنامه نیست و این مقدار کالیبره نشده است؛ آن را احتمال یا حکم تلقی نکنید."};
+    }
+    return {"نشانگر فنی تصویر",
+            "یک روش فنی در این ناحیه تفاوتی دیده است. جزئیات فنی در گزارش ثبت می‌شود.",
+            "این نشانگر به‌تنهایی اثبات دستکاری یا جعل نیست و باید با شواهد مستقل بررسی شود."};
+}
+
+std::string engineDisplayName(std::string_view id) {
+    if (id == "jpeg-quantization-tables") return "جدول‌های کوانتیزه‌سازی JPEG";
+    if (id == "jpeg-exif-metadata") return "فرادادهٔ EXIF در JPEG";
+    if (id == "jpeg-dct-histogram-periodicity") return "آمار تناوب ضرایب DCT در JPEG (آزمایشی)";
+    if (id == "noise") return "ناهمخوانی الگوی نویز";
+    if (id == "chroma") return "ناهمخوانی رنگ موضعی";
+    if (id == "jpeg-ela") return "ناهمخوانی بازفشرده‌سازی JPEG";
+    if (id == "exact-copy") return "بلوک پیکسلی تکراری";
+    if (startsWith(id, "copy-move-sift-v1-pair-")) return "جفت ناحیهٔ مشابه (SIFT)";
+    return std::string(id);
+}
+
+std::string engineSummary(std::string_view id) {
+    if (id == "jpeg-quantization-tables")
+        return "جدول‌های فشرده‌سازیِ موجود در بایت‌های JPEG اصلی را ثبت می‌کند. این روش به‌تنهایی فشرده‌سازیِ چندباره یا اصالت تصویر را تشخیص نمی‌دهد.";
+    if (id == "jpeg-exif-metadata")
+        return "چند فیلد منتخب EXIF و محل بایتی آن‌ها را استخراج می‌کند. فراداده احراز نشده است و می‌تواند حذف، تغییر یا از فایل دیگری کپی شده باشد.";
+    if (id == "jpeg-dct-histogram-periodicity")
+        return "یک آمارهٔ خام و بی‌واحد از تناوب ضرایب JPEG را ثبت می‌کند. این آماره classifier، آستانهٔ تصمیم یا احتمال جعل نیست.";
+    return "روش فنی، نتیجهٔ خام و محدودیت‌های آن را برای بازبینی ثبت می‌کند.";
+}
+
+std::string engineStatusLabel(EngineStatus status) {
+    switch (status) {
+    case EngineStatus::analyzed: return "بررسی انجام شد";
+    case EngineStatus::not_applicable: return "برای این ورودی کاربرد ندارد";
+    case EngineStatus::insufficient_input: return "دادهٔ کافی در دسترس نبود";
+    case EngineStatus::unavailable: return "موتور در دسترس نبود";
+    }
+    return "وضعیت نامشخص";
+}
+
+std::string localizeNote(std::string_view note) {
+    if (note == "Indicators are not a verdict. Repeated forms, stamps, compression, scanner and paper variations may cause alerts.")
+        return "نشانگرها حکم قطعی نیستند. فرم‌های تکراری، مهر، فشرده‌سازی و تفاوت اسکنر یا کاغذ ممکن است هشدار ایجاد کنند.";
+    if (note == "No alert does not establish authenticity. Rescanning and low resolution can erase evidence.")
+        return "نبود هشدار، اصالت سند را ثابت نمی‌کند. اسکن مجدد یا وضوح پایین ممکن است آثار را از بین ببرد.";
+    if (note == "Resolution insufficient for tile comparisons.")
+        return "وضوح تصویر برای مقایسهٔ ناحیه‌ای کافی نیست.";
+    if (note == "Insufficient comparable image areas.")
+        return "تعداد نواحی قابل‌مقایسه برای این تحلیل کافی نبود.";
+    if (note == "JPEG ELA not applicable to this input.")
+        return "تحلیل ELA فقط برای ورودی JPEG به‌کار می‌رود و برای این فایل اجرا نشد.";
+    if (note == "Display capped at 300 indicators.")
+        return "برای کنترل حجم نمایش، تعداد نشانگرهای فهرست‌شده به ۳۰۰ مورد محدود شد.";
+    if (startsWith(note, "Copy-move SIFT v1 candidate "))
+        return "موتور SIFT دو ناحیهٔ جفت را با تطبیق ویژگی‌ها و RANSAC پیدا کرده است. جزئیات فنیِ تطبیق در بخش شواهد خام گزارش آمده است؛ ترتیب دو ناحیه مبدأ را مشخص نمی‌کند.";
+    if (startsWith(note, "Copy-move SIFT v1 found no displaced keypoint pair"))
+        return "جفت ناحیهٔ جابه‌جا‌شده‌ای از آستانه‌های فعلی عبور نکرد؛ این نتیجه وجود محتوای تکراری را رد نمی‌کند.";
+    constexpr std::string_view siftElapsed = "Copy-move SIFT v1 elapsed_ms=";
+    if (startsWith(note, siftElapsed))
+        return "زمان اجرای موتور جفت‌یابی SIFT (میلی‌ثانیه): " + std::string(note.substr(siftElapsed.size()));
+    constexpr std::string_view siftUnavailable = "Copy-move SIFT v1 unavailable: ";
+    if (startsWith(note, siftUnavailable))
+        return "موتور SIFT در این اجرا در دسترس نبود. جزئیات فنی در متن خام گزارش حفظ شده است: " + std::string(note.substr(siftUnavailable.size()));
+    if (startsWith(note, "Copy-move SIFT v1: "))
+        return "محدوده و آستانه‌های فعلی موتور جفت‌یابی SIFT در یادداشت فنی آمده‌اند؛ مقدار سیگنال این موتور احتمال نیست.";
+    if (note == "OpenCV could not complete the bounded feature analysis.")
+        return "موتور ویژگی‌ها نتوانست تحلیل محدودشده را کامل کند.";
+    if (note == "External model scores are uncalibrated unless independently validated; border patches may be omitted.")
+        return "مقدار مدل خارجی بدون ارزیابی مستقل کالیبره نیست؛ ممکن است وصله‌های لبهٔ تصویر هم کنار گذاشته شوند.";
+    if (note == "OCR output truncated at 1 MiB per page.")
+        return "برای محدودکردن مصرف منابع، متن OCR هر صفحه پس از یک مگابایت بریده شده است.";
+    if (note == "PDF pages rendered at up to 300 DPI / 3508px. Pixel findings refer to rendered pages, not original embedded image pixels.")
+        return "صفحه‌های PDF حداکثر با ۳۰۰ DPI یا ضلع ۳۵۰۸ پیکسل رندر می‌شوند؛ مختصات یافته‌ها به تصویر رندرشده اشاره دارد، نه تصویر تعبیه‌شدهٔ اصلی.";
+    if (startsWith(note, "OCR unavailable: "))
+        return "موتور OCR در دسترس نیست. جزئیات فنی در متن خام گزارش حفظ شده است: " + std::string(note.substr(17));
+    if (note == "OCR not requested.")
+        return "در این اجرا استخراج متن OCR درخواست نشده است.";
+    constexpr std::string_view onnxHash = "External ONNX SHA-256: ";
+    if (startsWith(note, onnxHash))
+        return "هش SHA-256 مدل ONNX واردشده: " + std::string(note.substr(onnxHash.size()));
+    if (note == "AI model not supplied; no AI inference performed.")
+        return "مدل هوش مصنوعی ارائه نشده است؛ هیچ استنتاج مدلی انجام نشد.";
+    if (note == "Only first TIFF page analyzed.")
+        return "در این نسخه فقط صفحهٔ نخست TIFF تحلیل می‌شود.";
+    if (note == "Image metadata is not authenticated or fully parsed; JPEG reports only selected EXIF fields. Alpha and high bit depth are converted to 8-bit RGB.")
+        return "فرادادهٔ تصویر احراز یا به‌طور کامل تحلیل نمی‌شود؛ برای JPEG فقط فیلدهای منتخب EXIF ثبت می‌شوند. آلفا و عمق رنگ بالا هنگام تحلیل به RGB هشت‌بیتی تبدیل می‌شوند.";
+    if (note == "JPEG EXIF marker present; metadata is not authenticated.")
+        return "نشانگر EXIF در JPEG وجود دارد؛ مقدارهای فراداده احراز نشده‌اند.";
+    if (note == "JPEG XMP marker present; metadata is not authenticated.")
+        return "نشانگر XMP در JPEG وجود دارد؛ مقدارهای فراداده احراز نشده‌اند.";
+    if (note == "Editor-related string in JPEG APP1 metadata (not proof of forgery).")
+        return "در بخشی از فرادادهٔ JPEG نامی مرتبط با نرم‌افزار ویرایش دیده شد؛ این به‌تنهایی نشانهٔ جعل نیست.";
+    if (note == "PDF contains an AcroForm. Digital signatures are not cryptographically validated by this version.")
+        return "PDF دارای فرم AcroForm است. امضای دیجیتال در این نسخه از نظر رمزنگاری اعتبارسنجی نمی‌شود.";
+    if (note == "PDF parser emitted structural warnings; not proof of tampering.")
+        return "مفسر PDF هشدار ساختاری ثبت کرده است؛ این هشدار به‌تنهایی دستکاری را ثابت نمی‌کند.";
+    if (startsWith(note, "PDF metadata "))
+        return "فرادادهٔ اعلام‌شده در PDF (مقدار خام): " + std::string(note.substr(13));
+    return std::string(note);
+}
+
+} // namespace sy
