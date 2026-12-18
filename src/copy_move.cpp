@@ -115,7 +115,15 @@ void analyzeCopyMoveSift(const cv::Mat& bgr, Page& page) {
         const double downscale = std::min(1.0, double(maxWorkingEdge) / std::max(gray.cols, gray.rows));
         if (downscale < 1.0) {
             cv::Mat reduced;
-            cv::resize(gray, reduced, cv::Size(), downscale, downscale, cv::INTER_AREA);
+            const auto scaledDimension = [downscale](int length) {
+                return std::max(1, static_cast<int>(std::lround(length * downscale)));
+            };
+            cv::resize(gray,
+                       reduced,
+                       cv::Size(scaledDimension(gray.cols), scaledDimension(gray.rows)),
+                       0,
+                       0,
+                       cv::INTER_AREA);
             gray = std::move(reduced);
         }
         if (gray.cols < 160 || gray.rows < 160) {

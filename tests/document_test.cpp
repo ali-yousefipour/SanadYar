@@ -1,11 +1,12 @@
 #include "document.hpp"
 #include "jpeg_dct.hpp"
+#include "pdf_forensics.hpp"
 #include <opencv2/imgcodecs.hpp>
+#include <qpdf/QPDF.hh>
 #include <filesystem>
 #include <algorithm>
 #include <array>
 #include <fstream>
-#include <iostream>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -14,11 +15,13 @@
 #include <barrier>
 #include <thread>
 #include <iterator>
+#include <utility>
+#include <cstdio>
 #ifdef _WIN32
 #include <winrt/base.h>
 #include "worker_windows.hpp"
 #endif
-#define CHECK(x) do {if(!(x))throw std::runtime_error(#x);}while(false)
+#define CHECK(x) do {if(!(x)){std::fprintf(stderr,"CHECK failed at %s:%d: %s\n",__FILE__,__LINE__,#x);throw std::runtime_error(#x);}}while(false)
 int main(){
 #ifdef _WIN32
  winrt::init_apartment();
@@ -215,7 +218,37 @@ int main(){
  for(size_t k=0;k<obj.size();++k){offsets.push_back(pdf.size());pdf+=std::to_string(k+1)+" 0 obj\n"+obj[k]+"\nendobj\n";}
  auto xref=pdf.size();pdf+="xref\n0 "+std::to_string(offsets.size())+"\n0000000000 65535 f \n";for(size_t k=1;k<offsets.size();++k){auto n=std::to_string(offsets[k]);pdf+=std::string(10-n.size(),'0')+n+" 00000 n \n";}
  pdf+="trailer\n<< /Size "+std::to_string(offsets.size())+" /Root 1 0 R >>\nstartxref\n"+std::to_string(xref)+"\n%%EOF\n";
- auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));std::stop_source stopPdf;std::vector<unsigned> completed;
+ auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));CHECK(pd.engine_results.size()==2);CHECK(pd.engine_results[0].id=="pdf-revision-chain");if(pd.engine_results[0].status!=sy::EngineStatus::analyzed)for(const auto& item:pd.engine_results[0].evidence)std::fprintf(stderr,"PDF revision evidence: %s\n",item.c_str());CHECK(pd.engine_results[0].status==sy::EngineStatus::analyzed);CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);CHECK(std::any_of(pd.engine_results[1].evidence.begin(),pd.engine_results[1].evidence.end(),[](const auto& item){return item.find("No AcroForm")!=std::string::npos;}));
+ auto incrementalPdf=pdf;std::vector<std::pair<unsigned,std::string>> updates{
+  {1,"<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>"},
+  {6,"<< /Fields [7 0 R 9 0 R] >>"},
+  {7,"<< /FT /Sig /T (bounded) /V 8 0 R >>"},
+  {8,"<< /Type /Sig /ByteRange [0 100 110 100] /Contents <00000000> >>"},
+  {9,"<< /FT /Sig /T (malformed) /V 10 0 R >>"},
+  {10,"<< /Type /Sig /ByteRange [0 -1 2 3] /Contents <00> >>"}};
+ std::vector<std::size_t> updateOffsets;for(const auto& [number,body]:updates){updateOffsets.push_back(incrementalPdf.size());incrementalPdf+=std::to_string(number)+" 0 obj\n"+body+"\nendobj\n";}
+ const auto previousXref=xref;const auto incrementalXref=incrementalPdf.size();incrementalPdf+="xref\n1 1\n";
+ auto writeXrefEntry=[&](std::size_t offset){auto number=std::to_string(offset);incrementalPdf+=std::string(10-number.size(),'0')+number+" 00000 n \n";};
+ writeXrefEntry(updateOffsets[0]);incrementalPdf+="6 5\n";for(std::size_t i=1;i<updateOffsets.size();++i)writeXrefEntry(updateOffsets[i]);
+ incrementalPdf+="trailer\n<< /Size 11 /Root 1 0 R /Prev "+std::to_string(previousXref)+" >>\nstartxref\n"+std::to_string(incrementalXref)+"\n%%EOF\n";
+ QPDF incrementalParser;incrementalParser.processMemoryFile("synthetic incremental PDF",incrementalPdf.data(),incrementalPdf.size());
+ std::vector<sy::EngineResult> incrementalResults;
+ sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),&incrementalParser,
+  std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(incrementalPdf.data()),incrementalPdf.size()),incrementalResults);
+ CHECK(incrementalResults.size()==2);
+ const auto& revisionEngine=incrementalResults[0];CHECK(revisionEngine.id=="pdf-revision-chain");
+ CHECK(std::any_of(revisionEngine.evidence.begin(),revisionEngine.evidence.end(),[](const auto& item){return item.find("parsed_revision_count=2")!=std::string::npos;}));
+ const auto& signatureEngine=incrementalResults[1];CHECK(signatureEngine.id=="pdf-signature-byte-range");
+ CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange numeric ranges in-bounds")!=std::string::npos&&item.find("uncovered_tail_bytes=")!=std::string::npos;}));
+ CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange contains a non-integer, negative, or out-of-range value")!=std::string::npos;}));
+ auto negativePrevPdf=incrementalPdf;const auto previousValue=negativePrevPdf.rfind("/Prev ");CHECK(previousValue!=std::string::npos);const auto previousValueBegin=previousValue+6;const auto previousValueEnd=negativePrevPdf.find(" >>",previousValueBegin);CHECK(previousValueEnd!=std::string::npos);negativePrevPdf.replace(previousValueBegin,previousValueEnd-previousValueBegin,"-1");
+ std::vector<sy::EngineResult> negativePrevResults;sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),&incrementalParser,
+  std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(negativePrevPdf.data()),negativePrevPdf.size()),negativePrevResults);
+ CHECK(negativePrevResults.size()==2&&negativePrevResults[0].status==sy::EngineStatus::insufficient_input);
+ CHECK(std::any_of(negativePrevResults[0].limitations.begin(),negativePrevResults[0].limitations.end(),[](const auto& item){return item.find("/Prev entry is negative")!=std::string::npos;}));
+ sy::Document incrementalDoc;incrementalDoc.engine_results=incrementalResults;
+ auto incrementalReport=sy::report(incrementalDoc);CHECK(incrementalReport.find("زنجیرهٔ بازنگری PDF")!=std::string::npos);CHECK(incrementalReport.find("ساختار محدودهٔ بایت امضای PDF")!=std::string::npos);
+ std::stop_source stopPdf;std::vector<unsigned> completed;
  sy::AnalysisControl pdfControl{stopPdf.get_token(),[&](unsigned n,unsigned total){CHECK(total==2);completed.push_back(n);if(n==1)stopPdf.request_stop();}};
  cancelled=false;try{sy::inspect(valid,{},{},pdfControl);}catch(const sy::AnalysisCancelled&){cancelled=true;}
  CHECK(cancelled&&completed.size()==2&&completed[0]==0&&completed[1]==1);
