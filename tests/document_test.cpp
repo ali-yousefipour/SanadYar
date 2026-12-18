@@ -259,6 +259,7 @@ int main(){
  cancelled=false;try{sy::inspect(valid,{},{},pdfControl);}catch(const sy::AnalysisCancelled&){cancelled=true;}
  CHECK(cancelled&&completed.size()==2&&completed[0]==0&&completed[1]==1);
  CHECK(sy::inspect(valid).hash==pd.hash);
+ fs::copy_file(qrPath,fs::current_path()/"cli-smoke-qr.png",fs::copy_options::overwrite_existing);
  winrt::uninit_apartment();
 #endif
  fs::remove_all(base);std::cout<<"document integration checks passed\n";
