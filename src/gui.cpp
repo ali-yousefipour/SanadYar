@@ -16,15 +16,16 @@
 #include "worker_windows.hpp"
 
 namespace {
-constexpr int OPEN = 100, SAVE = 101, PAGE = 102, OVERLAY = 103, FINDINGS = 104, CANCEL = 105;
+constexpr int OPEN = 100, SAVE = 101, PAGE = 102, OVERLAY = 103, FINDINGS = 104, CANCEL = 105, BARCODE_REPORT = 106;
 constexpr UINT DONE = WM_APP + 1, PROGRESS = WM_APP + 2;
 constexpr COLORREF APP_BACKGROUND = RGB(243, 246, 250);
 constexpr COLORREF PANEL_BORDER = RGB(220, 226, 234);
 constexpr COLORREF MUTED_TEXT = RGB(78, 91, 108);
 constexpr COLORREF MARK_COLOR = RGB(191, 131, 38);
+constexpr COLORREF NOISE_CONTEXT_COLOR = RGB(96, 119, 139);
 constexpr COLORREF SELECTED_COLOR = RGB(37, 99, 235);
 
-HWND mainWindow{}, openBtn{}, saveBtn{}, combo{}, overlay{}, headerTitle{}, headerSubtitle{};
+HWND mainWindow{}, openBtn{}, saveBtn{}, combo{}, overlay{}, barcodeReport{}, headerTitle{}, headerSubtitle{};
 HWND fileInfo{}, findingHeading{}, findingsList{}, detailHeading{}, detail{};
 HWND footerStatus{}, canvasNote{};
 HFONT bodyFont{}, smallFont{}, headingFont{}, titleFont{};
@@ -138,7 +139,7 @@ void assignFonts() {
                               DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     titleFont = CreateFontW(-scale(24), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
                             DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    const HWND controls[] = {openBtn, saveBtn, combo, overlay, headerSubtitle, fileInfo,
+    const HWND controls[] = {openBtn, saveBtn, combo, overlay, barcodeReport, headerSubtitle, fileInfo,
                              findingHeading, findingsList, detailHeading, detail, footerStatus, canvasNote};
     for (auto h : controls) if (h) SendMessageW(h, WM_SETFONT, WPARAM(bodyFont), TRUE);
     if (headerTitle) SendMessageW(headerTitle, WM_SETFONT, WPARAM(titleFont), TRUE);
@@ -180,6 +181,7 @@ void layout(HWND window) {
     MoveWindow(headerSubtitle, width - scale(610), scale(45), scale(592), scale(25), TRUE);
     MoveWindow(combo, width - margin - scale(135), scale(70), scale(135), scale(27), TRUE);
     MoveWindow(overlay, width - margin - scale(135) - scale(252) - scale(14), scale(68), scale(252), scale(34), TRUE);
+    MoveWindow(barcodeReport, margin, scale(72), scale(450), scale(32), TRUE);
 
     const auto panel = inspectorRect(window);
     const auto canvas = canvasRect(window);
@@ -284,6 +286,9 @@ void show(HWND window) {
     SetWindowTextW(fileInfo, info.c_str());
 
     std::wstring body;
+    const bool barcodeDecoded = std::any_of(page.notes.begin(), page.notes.end(), [](const auto& note) {
+        return note.rfind("ZXing QR/barcode symbol decoded", 0) == 0;
+    });
     if (selectedFinding >= 0 && static_cast<std::size_t>(selectedFinding) < page.regions.size()) {
         const auto& region = page.regions[static_cast<std::size_t>(selectedFinding)];
         const auto explanation = sy::describeFinding(region);
@@ -292,19 +297,14 @@ void show(HWND window) {
                L"\r\n\r\nمحدوده: ستون " + number(region.x) + L"، ردیف " + number(region.y) +
                L"، پهنا " + number(region.w) + L" و ارتفاع " + number(region.h) + L" پیکسل" +
                L"\r\nشناسهٔ موتور: " + wstr(region.engine);
-        if (region.engine != "exact-copy") {
+        if (region.engine != "exact-copy" && region.engine != "zxing-barcode") {
             std::ostringstream raw;
             raw.setf(std::ios::fixed);
             raw.precision(3);
             raw << region.signal;
             body += L"\r\nمقدار سیگنال خام: " + wstr(raw.str()) + L" (بی‌واحد؛ احتمال جعل نیست)";
         }
-        for (const auto& note : page.notes) {
-            if (note.rfind("Copy-move SIFT v1 candidate ", 0) == 0) {
-                body += L"\r\n\r\nیادداشت تکمیلی: " + wstr(sy::localizeNote(note));
-                break;
-            }
-        }
+        appendLocalizedNotes(body, page.notes, region.engine == "zxing-barcode" ? 64 : 12);
     } else {
         body = page.evaluable
             ? L"در این صفحه ناحیه‌ای از آستانه‌های فعلی عبور نکرد. این نتیجه، نبود دستکاری را ثابت نمی‌کند."
@@ -315,7 +315,9 @@ void show(HWND window) {
 
     std::wstring statusText = page.evaluable
         ? L"تحلیل صفحه انجام شد  ·  نشانگرهای فنی: " + number(page.regions.size())
-        : L"دادهٔ کافی برای مقایسهٔ ناحیه‌ای این صفحه موجود نبود.";
+        : barcodeDecoded
+            ? L"کد QR/بارکد رمزگشایی شد  ·  دادهٔ کافی برای مقایسهٔ پیکسلی نبود."
+            : L"دادهٔ کافی برای مقایسهٔ ناحیه‌ای این صفحه موجود نبود.";
     statusText += L"  ·  نتیجه، حکم قطعی نیست.";
     SetWindowTextW(footerStatus, statusText.c_str());
     InvalidateRect(window, nullptr, TRUE);
@@ -434,6 +436,9 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
                           BS_AUTOCHECKBOX | WS_TABSTOP, OVERLAY,
                           WS_EX_RTLREADING | WS_EX_RIGHT);
         SendMessageW(overlay, BM_SETCHECK, BST_CHECKED, 0);
+        barcodeReport = control(window, L"BUTTON", L"گنجاندن متن/هش QR و بارکد در گزارش (حساس)",
+                                BS_AUTOCHECKBOX | WS_TABSTOP, BARCODE_REPORT,
+                                WS_EX_RTLREADING | WS_EX_RIGHT);
         EnableWindow(saveBtn, FALSE);
         EnableWindow(combo, FALSE);
 
@@ -491,7 +496,8 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
             const auto path = file(window, true);
             if (!path.empty()) {
                 try {
-                    sy::saveReport(path, sy::report(*currentDocument));
+                    const bool includePayload = SendMessageW(barcodeReport, BM_GETCHECK, 0, 0) == BST_CHECKED;
+                    sy::saveReport(path, sy::report(*currentDocument, includePayload));
                     MessageBoxW(window, L"گزارش HTML ذخیره شد.", L"سندیار", MB_OK | MB_ICONINFORMATION);
                 } catch (const std::exception& error) {
                     const auto messageText = std::wstring(L"ذخیرهٔ گزارش انجام نشد:\r\n\r\n") + wstr(error.what());
@@ -605,7 +611,9 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
                     for (std::size_t i = 0; i < page.regions.size(); ++i) {
                         const auto& region = page.regions[i];
                         const bool selected = static_cast<int>(i) == selectedFinding;
-                        HPEN pen = CreatePen(PS_SOLID, selected ? scale(3) : scale(2), selected ? SELECTED_COLOR : MARK_COLOR);
+                        const COLORREF markerColor = selected ? SELECTED_COLOR
+                            : region.engine == "noise-context-cluster" ? NOISE_CONTEXT_COLOR : MARK_COLOR;
+                        HPEN pen = CreatePen(PS_SOLID, selected ? scale(3) : scale(2), markerColor);
                         HGDIOBJ oldPen = SelectObject(dc, pen);
                         const int sourceWidth = std::max(1, page.width);
                         const int sourceHeight = std::max(1, page.height);

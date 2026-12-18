@@ -24,6 +24,9 @@ constexpr std::size_t maxEngineLimitations = 32;
 constexpr std::size_t maxEngineSettings = 32;
 constexpr std::size_t maxEngineFieldBytes = 4096;
 constexpr std::size_t maxEngineMetadataBytes = 1024 * 1024;
+constexpr std::size_t maxBarcodePayloads = 64;
+constexpr std::size_t maxBarcodePreviewBytesPerSymbol = 2048;
+constexpr std::size_t maxBarcodeHashBytes = 16 * 1024;
 
 void ensureAppendSpace(const std::vector<std::uint8_t>& out, std::size_t length) {
     if (out.size() > maxFramePayload || length > maxFramePayload - out.size())
@@ -179,10 +182,11 @@ std::vector<std::uint8_t> encodeDocument(const Document& document) {
     if (!isSha256(document.hash) || document.format.empty() || document.format.size() > maxFormatBytes ||
         document.pages.empty() || document.pages.size() > maxPages ||
         document.previews.size() != document.pages.size() || document.ocr.size() != document.pages.size() ||
-        document.notes.size() > maxDocumentNotes || document.engine_results.size() > maxEngineResults)
+        document.notes.size() > maxDocumentNotes || document.engine_results.size() > maxEngineResults ||
+        document.barcode_payloads.size() > maxBarcodePayloads)
         throw std::runtime_error("Invalid worker document fields");
 
-    std::vector<std::uint8_t> out{'S', 'Y', 'D', 2};
+    std::vector<std::uint8_t> out{'S', 'Y', 'D', 3};
     appendString(out, document.hash, maxHashBytes);
     appendString(out, document.format, maxFormatBytes);
     appendU32(out, static_cast<std::uint32_t>(document.pages.size()));
@@ -288,12 +292,29 @@ std::vector<std::uint8_t> encodeDocument(const Document& document) {
             appendEngineField(value);
         }
     }
+    appendU32(out, static_cast<std::uint32_t>(document.barcode_payloads.size()));
+    std::size_t barcodePreviewBytes = 0;
+    for (const auto& payload : document.barcode_payloads) {
+        if (payload.page_index >= document.pages.size() || payload.format.empty() || payload.format.size() > 32 ||
+            payload.byte_count > 64ull * 1024 * 1024 || payload.preview.size() > maxBarcodePreviewBytesPerSymbol ||
+            barcodePreviewBytes > maxBarcodePayloads * maxBarcodePreviewBytesPerSymbol - payload.preview.size() ||
+            (payload.sha256.empty() ? payload.byte_count <= maxBarcodeHashBytes
+                                    : (!isSha256(payload.sha256) || payload.byte_count > maxBarcodeHashBytes)))
+            throw std::runtime_error("Invalid worker barcode payload evidence");
+        barcodePreviewBytes += payload.preview.size();
+        appendU32(out, payload.page_index);
+        appendString(out, payload.format, 32);
+        appendU64(out, payload.byte_count);
+        appendString(out, payload.sha256, 64);
+        appendString(out, payload.preview, maxBarcodePreviewBytesPerSymbol);
+        out.push_back(payload.truncated ? 1 : 0);
+    }
     return out;
 }
 
 Document decodeDocument(std::span<const std::uint8_t> bytes) {
     if (bytes.size() < 4 || bytes.size() > maxFramePayload ||
-        bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'D' || bytes[3] != 2)
+        bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'D' || bytes[3] != 3)
         throw std::runtime_error("Invalid worker document header");
     Reader reader(bytes.subspan(4));
     Document document;
@@ -441,6 +462,27 @@ Document decodeDocument(std::span<const std::uint8_t> bytes) {
             result.settings.emplace_back(std::move(key), std::move(value));
         }
         document.engine_results.push_back(std::move(result));
+    }
+    const auto barcodePayloadCount = reader.u32();
+    checkCount(barcodePayloadCount, maxBarcodePayloads, reader.remaining(), 1);
+    document.barcode_payloads.reserve(barcodePayloadCount);
+    std::size_t barcodePreviewBytes = 0;
+    for (std::uint32_t i = 0; i < barcodePayloadCount; ++i) {
+        BarcodePayload payload;
+        payload.page_index = reader.u32();
+        payload.format = reader.string(32);
+        payload.byte_count = reader.u64();
+        payload.sha256 = reader.string(64);
+        payload.preview = reader.string(maxBarcodePreviewBytesPerSymbol);
+        const auto truncated = reader.raw(1)[0];
+        if (payload.page_index >= document.pages.size() || payload.format.empty() || payload.byte_count > 64ull * 1024 * 1024 ||
+            (payload.sha256.empty() ? payload.byte_count <= maxBarcodeHashBytes
+                                    : (!isSha256(payload.sha256) || payload.byte_count > maxBarcodeHashBytes)) ||
+            truncated > 1 || barcodePreviewBytes > maxBarcodePayloads * maxBarcodePreviewBytesPerSymbol - payload.preview.size())
+            throw std::runtime_error("Invalid worker barcode payload evidence");
+        barcodePreviewBytes += payload.preview.size();
+        payload.truncated = truncated != 0;
+        document.barcode_payloads.push_back(std::move(payload));
     }
     if (!reader.done()) throw std::runtime_error("Trailing bytes in worker document");
     return document;

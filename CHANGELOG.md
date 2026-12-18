@@ -1,5 +1,12 @@
 # Change log
 
+## Stage 09 Preview — offline QR/barcode evidence
+
+- Added ZXing-C++ decoding for QR and supported barcode formats on raster images and rendered PDF pages. Results record engine version/status, payload length and bounded preview, payload SHA-256 when within the cap, symbol format and source-raster quadrilateral/bounds.
+- Capped scan output at 8 symbols per page and 64 per document. Control and invalid UTF-8 bytes are rendered visibly; Persian ZWNJ is preserved. No URLs or registry APIs are contacted, and decoded content receives no authenticity or manipulation score.
+- Added Persian finding descriptions and GUI/report treatment that hides a manipulation score for decoded symbols. Payload previews and hashes are omitted from reports by default and require an explicit GUI checkbox or CLI flag; previews are capped at 2048 bytes per symbol.
+- Added a generated synthetic QR fixture checking payload decoding, region coordinates, HTML escaping, default redaction, explicit inclusion and worker round-trip. Tests do not establish field accuracy; native GUI interaction and field evaluation remain pending.
+
 ## Stage 08 Preview — Persian forensic review workspace (2026-12-18)
 
 - Reworked the native Win32 window into a right-to-left review workspace with a document preview, page selector, technical-finding list, Persian per-finding explanation/limitation, and a distinct selected-region outline.
