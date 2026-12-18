@@ -178,7 +178,7 @@ struct ParsedRevisionDictionary {
 bool unsignedInteger(QPDFObjectHandle object, std::uint64_t& value)
 {
     unsigned long long parsed{};
-    if (!object.isInteger() || !object.getValueAsUInt(parsed)) return false;
+    if (!object.isInteger() || object.getIntValue() < 0 || !object.getValueAsUInt(parsed)) return false;
     value = static_cast<std::uint64_t>(parsed);
     return true;
 }
@@ -302,8 +302,17 @@ EngineResult inspectRevisionChain(QPDFObjectHandle trailer,
                 std::uint64_t qpdfPrevValue{};
                 const bool rawPrevValid = rawHasPrev && unsignedInteger(parsed->object.getKey("/Prev"), rawPrevValue);
                 const bool qpdfPrevValid = unsignedInteger(qpdfPrev, qpdfPrevValue);
-                if (rawHasPrev != qpdfPrev.isInteger() ||
-                    (rawHasPrev && (!rawPrevValid || !qpdfPrevValid || rawPrevValue != qpdfPrevValue))) {
+                if (rawHasPrev != qpdfPrev.isInteger()) {
+                    incomplete = true;
+                    result.limitations.emplace_back("The final /Prev entry in the original byte stream differs from QPDF's parsed trailer view.");
+                    break;
+                }
+                if (rawHasPrev && (!rawPrevValid || !qpdfPrevValid)) {
+                    incomplete = true;
+                    result.limitations.emplace_back("The final /Prev entry is negative or outside the supported unsigned integer range.");
+                    break;
+                }
+                if (rawHasPrev && rawPrevValue != qpdfPrevValue) {
                     incomplete = true;
                     result.limitations.emplace_back("The final /Prev entry in the original byte stream differs from QPDF's parsed trailer view.");
                     break;
@@ -377,13 +386,11 @@ std::string byteRangeEvidence(QPDFObjectHandle signature,
     std::uint64_t gapBytes = 0;
     std::size_t pairCount = 0;
     for (int i = 0; i < itemCount; i += 2) {
-        unsigned long long startValue{};
-        unsigned long long lengthValue{};
-        if (!range.getArrayItem(i).getValueAsUInt(startValue) || !range.getArrayItem(i + 1).getValueAsUInt(lengthValue)) {
+        std::uint64_t start{};
+        std::uint64_t length{};
+        if (!unsignedInteger(range.getArrayItem(i), start) || !unsignedInteger(range.getArrayItem(i + 1), length)) {
             return prefix + "ByteRange contains a non-integer, negative, or out-of-range value";
         }
-        const auto start = static_cast<std::uint64_t>(startValue);
-        const auto length = static_cast<std::uint64_t>(lengthValue);
         if ((i == 0 && start != 0) || start > fileSize || length > fileSize - start || (i > 0 && start < previousEnd)) {
             return prefix + "ByteRange has an invalid start, overlap, or range beyond the current file";
         }

@@ -241,6 +241,11 @@ int main(){
  const auto& signatureEngine=incrementalResults[1];CHECK(signatureEngine.id=="pdf-signature-byte-range");
  CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange numeric ranges in-bounds")!=std::string::npos&&item.find("uncovered_tail_bytes=")!=std::string::npos;}));
  CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange contains a non-integer, negative, or out-of-range value")!=std::string::npos;}));
+ auto negativePrevPdf=incrementalPdf;const auto previousValue=negativePrevPdf.rfind("/Prev ");CHECK(previousValue!=std::string::npos);const auto previousValueBegin=previousValue+6;const auto previousValueEnd=negativePrevPdf.find(" >>",previousValueBegin);CHECK(previousValueEnd!=std::string::npos);negativePrevPdf.replace(previousValueBegin,previousValueEnd-previousValueBegin,"-1");
+ std::vector<sy::EngineResult> negativePrevResults;sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),&incrementalParser,
+  std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(negativePrevPdf.data()),negativePrevPdf.size()),negativePrevResults);
+ CHECK(negativePrevResults.size()==2&&negativePrevResults[0].status==sy::EngineStatus::insufficient_input);
+ CHECK(std::any_of(negativePrevResults[0].limitations.begin(),negativePrevResults[0].limitations.end(),[](const auto& item){return item.find("/Prev entry is negative")!=std::string::npos;}));
  sy::Document incrementalDoc;incrementalDoc.engine_results=incrementalResults;
  auto incrementalReport=sy::report(incrementalDoc);CHECK(incrementalReport.find("زنجیرهٔ بازنگری PDF")!=std::string::npos);CHECK(incrementalReport.find("ساختار محدودهٔ بایت امضای PDF")!=std::string::npos);
  std::stop_source stopPdf;std::vector<unsigned> completed;
