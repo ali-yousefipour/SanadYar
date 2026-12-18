@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 #include <cstdint>
 #include <atomic>
@@ -79,13 +80,15 @@ int main(){
  refused=false;try{sy::saveReport(occupied,"replacement");}catch(const std::runtime_error&){refused=true;}CHECK(refused);CHECK(fs::is_directory(occupied));
  for(const auto& entry:fs::directory_iterator(unicode))CHECK(!entry.path().filename().u8string().starts_with(u8".sanadyar-"));
  auto j=base/"sample.jpg";CHECK(cv::imwrite(j.string(),im));auto jd=sy::inspect(j);CHECK(jd.format=="JPEG");
- CHECK(jd.engine_results.size()==1);const auto& quant=jd.engine_results[0];
+ CHECK(jd.engine_results.size()==2);const auto& quant=jd.engine_results[0];const auto& exifMissing=jd.engine_results[1];
  CHECK(quant.id=="jpeg-quantization-tables"&&quant.version=="1.0");CHECK(quant.status==sy::EngineStatus::analyzed);
+ CHECK(exifMissing.id=="jpeg-exif-metadata"&&exifMissing.status==sy::EngineStatus::insufficient_input);
  CHECK(!quant.evidence.empty()&&std::any_of(quant.evidence.begin(),quant.evidence.end(),[](const auto& item){return item.rfind("DQT id=",0)==0;}));
  CHECK(!quant.limitations.empty()&&quant.settings.size()==3);CHECK(sy::report(jd).find("zigzag-values=")!=std::string::npos);
 #ifdef _WIN32
- auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==1);
+ auto isolatedJpeg=sy::inspectIsolated(j);CHECK(isolatedJpeg.engine_results.size()==2);
  CHECK(isolatedJpeg.engine_results[0].evidence==quant.evidence&&isolatedJpeg.engine_results[0].settings==quant.settings);
+ CHECK(isolatedJpeg.engine_results[1].evidence==exifMissing.evidence&&isolatedJpeg.engine_results[1].status==exifMissing.status);
 #endif
  std::vector<unsigned char> jpegBytes;{std::ifstream f(j,std::ios::binary);jpegBytes.assign(std::istreambuf_iterator<char>(f),{});}
  CHECK(jd.hash==sy::sha256(jpegBytes));
@@ -99,6 +102,58 @@ int main(){
  invalidJpeg[markerOffset+5]=0;auto badJpeg=base/"zero-quantization.jpg";
  {std::ofstream f(badJpeg,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(invalidJpeg.data()),static_cast<std::streamsize>(invalidJpeg.size()))));}
  refused=false;try{(void)sy::inspect(badJpeg);}catch(const std::runtime_error& e){refused=std::string(e.what()).find("Zero JPEG quantization value")!=std::string::npos;}CHECK(refused);
+ auto makeExifJpeg=[&](bool little){
+  std::vector<unsigned char> tiff{static_cast<unsigned char>(little?'I':'M'),static_cast<unsigned char>(little?'I':'M')};
+  auto append16=[&](std::uint16_t value){if(little){tiff.push_back(value&255);tiff.push_back(value>>8);}else{tiff.push_back(value>>8);tiff.push_back(value&255);}};
+  auto append32=[&](std::uint32_t value){if(little){for(unsigned n=0;n<4;++n)tiff.push_back((value>>(8*n))&255);}else{for(int n=3;n>=0;--n)tiff.push_back((value>>(8*n))&255);}};
+  auto ascii=[](std::string value){value.push_back('\0');return value;};
+  const std::string make=ascii("Acme"),model=ascii("Model-X"),software=ascii("Editor"),date=ascii("2024:01:02 03:04:05"),original=ascii("2023:12:31 23:59:59"),digitized=ascii("2023:12:30 23:59:58");
+  append16(42);append32(8);append16(9);
+  const std::uint32_t stringsOffset=8+2+9*12+4;
+  const std::uint32_t exifOffset=stringsOffset+static_cast<std::uint32_t>(make.size()+model.size()+software.size()+date.size());
+  const std::uint32_t exifDataOffset=exifOffset+30;
+  const std::uint32_t gpsOffset=exifDataOffset+static_cast<std::uint32_t>(original.size()+digitized.size());
+  const std::uint32_t gpsDataOffset=gpsOffset+30;
+  auto entry=[&](std::uint16_t tag,std::uint16_t type,std::uint32_t count,std::uint32_t value){append16(tag);append16(type);append32(count);append32(value);};
+  entry(0x0100,4,1,1600);entry(0x0101,4,1,1200);
+  entry(0x010f,2,static_cast<std::uint32_t>(make.size()),stringsOffset);
+  entry(0x0110,2,static_cast<std::uint32_t>(model.size()),stringsOffset+static_cast<std::uint32_t>(make.size()));
+  entry(0x0112,3,1,little?6u:(6u<<16));
+  entry(0x0131,2,static_cast<std::uint32_t>(software.size()),stringsOffset+static_cast<std::uint32_t>(make.size()+model.size()));
+  entry(0x0132,2,static_cast<std::uint32_t>(date.size()),stringsOffset+static_cast<std::uint32_t>(make.size()+model.size()+software.size()));
+  entry(0x8769,4,1,exifOffset);entry(0x8825,4,1,gpsOffset);append32(0);
+  for(const auto* value:{&make,&model,&software,&date})tiff.insert(tiff.end(),value->begin(),value->end());
+  append16(2);entry(0x9003,2,static_cast<std::uint32_t>(original.size()),exifDataOffset);entry(0x9004,2,static_cast<std::uint32_t>(digitized.size()),exifDataOffset+static_cast<std::uint32_t>(original.size()));append32(0);
+  tiff.insert(tiff.end(),original.begin(),original.end());tiff.insert(tiff.end(),digitized.begin(),digitized.end());
+  append16(2);entry(0x0001,2,2,little?0x4eu:(0x4eu<<24));entry(0x0002,5,3,gpsDataOffset);append32(0);
+  for(std::uint32_t coordinate:{12u,34u,56u}){append32(coordinate);append32(1);}
+  std::vector<unsigned char> payload{'E','x','i','f',0,0};payload.insert(payload.end(),tiff.begin(),tiff.end());
+  const auto segmentLength=static_cast<std::uint16_t>(payload.size()+2);std::vector<unsigned char> jpeg{0xff,0xd8,0xff,0xe1,static_cast<unsigned char>(segmentLength>>8),static_cast<unsigned char>(segmentLength&255)};
+  jpeg.insert(jpeg.end(),payload.begin(),payload.end());jpeg.insert(jpeg.end(),jpegBytes.begin()+2,jpegBytes.end());return jpeg;
+ };
+ auto littleExifBytes=makeExifJpeg(true);auto littleExifPath=base/"exif-little.jpg";
+ {std::ofstream f(littleExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(littleExifBytes.data()),static_cast<std::streamsize>(littleExifBytes.size()))));}
+ auto littleExifDoc=sy::inspect(littleExifPath);CHECK(littleExifDoc.hash==sy::sha256(littleExifBytes));CHECK(littleExifDoc.engine_results.size()==2);
+ const auto& exifResult=littleExifDoc.engine_results[1];CHECK(exifResult.id=="jpeg-exif-metadata"&&exifResult.status==sy::EngineStatus::analyzed);
+ auto hasExifEvidence=[&](std::string_view expected){return std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[&](const auto& item){return item.find(expected)!=std::string::npos;});};
+ CHECK(hasExifEvidence("Make=Acme")&&hasExifEvidence("Model=Model-X")&&hasExifEvidence("Software=Editor"));
+ CHECK(hasExifEvidence("ImageWidth=1600")&&hasExifEvidence("ImageLength=1200")&&hasExifEvidence("Orientation=6"));
+ CHECK(hasExifEvidence("DateTime=2024:01:02 03:04:05")&&hasExifEvidence("DateTimeOriginal=2023:12:31 23:59:59")&&hasExifEvidence("DateTimeDigitized=2023:12:30 23:59:58"));
+ CHECK(hasExifEvidence("date/time strings differ")&&hasExifEvidence("GPS IFD pointer present; coordinates were not extracted")&&!hasExifEvidence("GPSLatitude="));
+ CHECK(sy::report(littleExifDoc).find("jpeg-exif-metadata v1.0")!=std::string::npos);
+#ifdef _WIN32
+ auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==2);
+ CHECK(isolatedExif.engine_results[1].evidence==exifResult.evidence&&isolatedExif.engine_results[1].status==exifResult.status);
+#endif
+ auto bigExifBytes=makeExifJpeg(false);auto bigExifPath=base/"exif-big.jpg";
+ {std::ofstream f(bigExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(bigExifBytes.data()),static_cast<std::streamsize>(bigExifBytes.size()))));}
+ auto bigExifDoc=sy::inspect(bigExifPath);CHECK(bigExifDoc.engine_results[1].status==sy::EngineStatus::analyzed);
+ CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Make=Acme")!=std::string::npos;}));
+ CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos;}));
+ auto malformedExifBytes=littleExifBytes;malformedExifBytes[16]=0xf8;malformedExifBytes[17]=0xff;malformedExifBytes[18]=0xff;malformedExifBytes[19]=0xff;
+ auto malformedExifPath=base/"exif-malformed.jpg";{std::ofstream f(malformedExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(malformedExifBytes.data()),static_cast<std::streamsize>(malformedExifBytes.size()))));}
+ auto malformedExif=sy::inspect(malformedExifPath);CHECK(malformedExif.engine_results[1].status==sy::EngineStatus::insufficient_input);
+ CHECK(std::any_of(malformedExif.engine_results[1].limitations.begin(),malformedExif.engine_results[1].limitations.end(),[](const auto& item){return item.find("malformed")!=std::string::npos;}));
  auto bad=base/"bad.pdf";{std::ofstream f(bad);f<<"%PDF-invalid";}refused=false;try{sy::inspect(bad);}catch(...){refused=true;}CHECK(refused);
 #ifdef _WIN32
  // Build a valid two-page PDF fixture with distinct page sizes and calculated xref offsets.

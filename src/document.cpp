@@ -64,7 +64,70 @@ bool readTessdataFile(const char* filename,std::vector<char>* data){
 void dimensions(uint64_t w,uint64_t h){
  if(!w||!h||w>12000||h>12000||w*h>24000000)throw std::runtime_error("Raster dimensions exceed safety limit");
 }
-void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr,EngineResult* jpegQuantization=nullptr){
+void addExifEvidence(EngineResult& result,bool& truncated,std::string evidence){
+ if(result.evidence.size()<48)result.evidence.push_back(std::move(evidence));else truncated=true;
+}
+void parseExifTiff(std::span<const uint8_t> tiff,EngineResult& result,size_t segmentIndex,bool& truncated){
+ if(tiff.size()<8)throw std::runtime_error("Truncated TIFF header");
+ const bool little=tiff[0]=='I'&&tiff[1]=='I';
+ if(!little&&!(tiff[0]=='M'&&tiff[1]=='M'))throw std::runtime_error("Invalid TIFF byte order");
+ auto u16=[&](size_t offset)->uint32_t{
+  if(offset>tiff.size()||tiff.size()-offset<2)throw std::runtime_error("Truncated EXIF value");
+  return little?uint32_t(tiff[offset])|(uint32_t(tiff[offset+1])<<8):(uint32_t(tiff[offset])<<8)|tiff[offset+1];
+ };
+ auto u32=[&](size_t offset)->uint32_t{
+  if(offset>tiff.size()||tiff.size()-offset<4)throw std::runtime_error("Truncated EXIF offset");
+  return little?u16(offset)|(u16(offset+2)<<16):(u16(offset)<<16)|u16(offset+2);
+ };
+ if(u16(2)!=42)throw std::runtime_error("Unsupported TIFF identifier");
+ const auto ifd0=u32(4);if(ifd0<8)throw std::runtime_error("Invalid IFD0 offset");
+ addExifEvidence(result,truncated,"APP1["+std::to_string(segmentIndex)+"] EXIF/TIFF signature present");
+ std::array<std::optional<std::string>,3> timestamps{};std::uint32_t exifIfd=0;
+ auto readIfd=[&](size_t offset,bool exifDirectory)->std::uint32_t{
+  if(offset>tiff.size()||tiff.size()-offset<2)throw std::runtime_error("IFD offset outside APP1");
+  const size_t count=u16(offset),entries=offset+2;
+  if(count>1024||tiff.size()-entries<4||count>(tiff.size()-entries-4)/12)throw std::runtime_error("Invalid EXIF IFD size");
+  for(size_t index=0;index<count;++index){
+   const size_t entry=entries+index*12;const auto tag=u16(entry),type=u16(entry+2);const auto valueCount=u32(entry+4);const size_t valueField=entry+8;
+   if(!exifDirectory&&tag==0x8769&&type==4&&valueCount==1)exifIfd=u32(valueField);
+   if(!exifDirectory&&tag==0x8825&&type==4&&valueCount==1&&u32(valueField))
+    addExifEvidence(result,truncated,"GPS IFD pointer present; coordinates were not extracted");
+   const char* name=nullptr;
+   switch(tag){case 0x010f:name="Make";break;case 0x0110:name="Model";break;case 0x0112:name="Orientation";break;
+    case 0x0100:name="ImageWidth";break;case 0x0101:name="ImageLength";break;case 0x0131:name="Software";break;
+    case 0x0132:name="DateTime";break;case 0x9003:name="DateTimeOriginal";break;case 0x9004:name="DateTimeDigitized";break;}
+   if(!name)continue;
+   std::string value;
+   if(type==2&&valueCount>0&&valueCount<=256){
+    const size_t dataOffset=valueCount<=4?valueField:u32(valueField);
+    if(dataOffset>tiff.size()||valueCount>tiff.size()-dataOffset)throw std::runtime_error("EXIF ASCII value outside APP1");
+    value.reserve(valueCount);
+    for(size_t k=0;k<valueCount;++k){const auto c=tiff[dataOffset+k];if(!c)break;value.push_back(c>=0x20&&c<=0x7e?static_cast<char>(c):'?');}
+    while(!value.empty()&&value.back()==' ')value.pop_back();
+    if(!value.empty()&&(tag==0x0132||tag==0x9003||tag==0x9004)){
+     const size_t timestampIndex=tag==0x0132?0:tag==0x9003?1:2;
+     if(timestamps[timestampIndex]&&*timestamps[timestampIndex]!=value)
+      addExifEvidence(result,truncated,"Duplicate EXIF "+std::string(name)+" entries differ; context is required");
+     else if(!timestamps[timestampIndex])timestamps[timestampIndex]=value;
+    }
+   }else if(valueCount==1&&type==3)value=std::to_string(u16(valueField));
+   else if(valueCount==1&&type==4)value=std::to_string(u32(valueField));
+   if(!value.empty())addExifEvidence(result,truncated,"APP1["+std::to_string(segmentIndex)+"] "+name+"="+value);
+  }
+  const size_t next=entries+count*12;return u32(next);
+ };
+ const auto nextIfd=readIfd(ifd0,false);
+ if(exifIfd)readIfd(exifIfd,true);
+ if(nextIfd)addExifEvidence(result,truncated,"IFD1/thumbnail pointer present; thumbnail not extracted");
+ std::optional<std::string> firstTimestamp;
+ if(std::any_of(timestamps.begin(),timestamps.end(),[&](const auto& value){
+   if(!value)return false;
+   if(!firstTimestamp){firstTimestamp=*value;return false;}
+   return *value!=*firstTimestamp;
+  }))
+   addExifEvidence(result,truncated,"EXIF date/time strings differ; context is required");
+}
+void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr,EngineResult* jpegQuantization=nullptr,EngineResult* exifMetadata=nullptr){
  auto u16=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<2)throw std::runtime_error("Truncated raster header");return le?b[k]|(uint32_t(b[k+1])<<8):(uint32_t(b[k])<<8)|b[k+1];};
  auto u32=[&](size_t k,bool le=false)->uint32_t{if(k>b.size()||b.size()-k<4)throw std::runtime_error("Truncated raster header");return le?u16(k,true)|(u16(k+2,true)<<16):(u16(k)<<16)|u16(k+2);};
  constexpr std::array<uint8_t,8> pngSignature{137,80,78,71,13,10,26,10};
@@ -73,7 +136,7 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
   dimensions(u32(16),u32(20));return;
  }
  if(b.size()>=4&&b[0]==255&&b[1]==216){
-  const auto engineStart=std::chrono::steady_clock::now();
+  std::uint64_t quantElapsed=0,exifElapsed=0;bool exifPresent=false,exifParsed=false,exifMalformed=false,exifEvidenceTruncated=false;size_t exifSegmentIndex=0,exifSegmentsSeen=0;
   if(jpegQuantization){
    jpegQuantization->id="jpeg-quantization-tables";jpegQuantization->version="1.0";
    jpegQuantization->status=EngineStatus::insufficient_input;
@@ -81,6 +144,16 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
    jpegQuantization->limitations={"Embedded quantization tables describe this JPEG encoding; they do not prove camera origin, editing, or authenticity.",
                                   "This engine extracts tables only. It does not detect single/double compression or compare against a camera database.",
                                   "Progressive-stream table redefinitions after the first scan are not included."};
+  }
+  if(exifMetadata){
+   exifMetadata->id="jpeg-exif-metadata";exifMetadata->version="1.0";exifMetadata->status=EngineStatus::insufficient_input;
+   exifMetadata->settings={{"source","Original JPEG APP1 EXIF bytes"},{"scope","IFD0 and Exif sub-IFD; selected basic tags"},{"gps","Directory presence only; coordinates not extracted"}};
+   exifMetadata->limitations={"EXIF values are unauthenticated and may be absent, changed, or copied; they do not prove device or capture time.",
+                              "Only Make, Model, Software, DateTime, DateTimeOriginal, DateTimeDigitized, dimensions, and Orientation are extracted.",
+                              "Only ASCII values up to 256 bytes and scalar SHORT/LONG values are decoded; other TIFF field types and larger values are omitted.",
+                              "GPS values, MakerNotes, XMP/IPTC payloads, and thumbnail bytes are not extracted.",
+                              "Only EXIF APP1 segments before the first JPEG scan are examined.",
+                              "Different timestamp strings may have legitimate causes; no timezone normalization is performed."};
   }
   struct QuantTable { unsigned precision{}; std::array<std::uint16_t,64> values{}; unsigned definitions{}; };
   std::array<std::optional<QuantTable>,4> quantTables{};unsigned quantDefinitions=0;
@@ -108,6 +181,7 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
     }
    }
    if(m==0xdb&&jpegQuantization){
+    const auto tableStart=std::chrono::steady_clock::now();
     size_t q=i+2;const size_t end=i+n;if(q==end)throw std::runtime_error("Empty JPEG quantization-table segment");
     while(q<end){
      const unsigned info=b[q++],precision=info>>4,table=info&15;
@@ -122,13 +196,26 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
      }
      quantTables[table]=decoded;++quantDefinitions;
     }
+    quantElapsed+=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-tableStart).count());
    }
-   if(notes&&notes->size()<64&&m==0xe1&&n>=8){
+   if((notes||exifMetadata)&&m==0xe1&&n>=8){
     std::string app(reinterpret_cast<const char*>(b.data()+i+2),n-2);
-    if(app.rfind("Exif",0)==0)notes->push_back("JPEG EXIF marker present; metadata is not authenticated.");
-    if(app.find("http://ns.adobe.com/xap/1.0/")!=std::string::npos)notes->push_back("JPEG XMP marker present; metadata is not authenticated.");
-    std::transform(app.begin(),app.end(),app.begin(),[](unsigned char c){return char(std::tolower(c));});
-    if(app.find("photoshop")!=std::string::npos||app.find("gimp")!=std::string::npos)notes->push_back("Editor-related string in JPEG APP1 metadata (not proof of forgery).");
+    const bool exifPrefix=app.rfind("Exif",0)==0;
+    if(exifPrefix&&notes&&notes->size()<64)notes->push_back("JPEG EXIF marker present; metadata is not authenticated.");
+    if(app.find("http://ns.adobe.com/xap/1.0/")!=std::string::npos&&notes&&notes->size()<64)notes->push_back("JPEG XMP marker present; metadata is not authenticated.");
+    if(exifMetadata&&app.size()>=6&&app.compare(0,6,std::string("Exif\0\0",6))==0){
+     exifPresent=true;const size_t currentSegment=exifSegmentIndex++;
+     if(exifSegmentsSeen++<8){
+      const auto exifStart=std::chrono::steady_clock::now();
+      try{parseExifTiff(std::span<const uint8_t>(b.data()+i+8,n-8),*exifMetadata,currentSegment,exifEvidenceTruncated);exifParsed=true;}
+      catch(const std::runtime_error& error){exifMalformed=true;addExifEvidence(*exifMetadata,exifEvidenceTruncated,"APP1["+std::to_string(currentSegment)+"] EXIF parse incomplete: "+error.what());}
+      exifElapsed+=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-exifStart).count());
+     }else exifEvidenceTruncated=true;
+    }
+    if(notes&&notes->size()<64){
+     std::transform(app.begin(),app.end(),app.begin(),[](unsigned char c){return char(std::tolower(c));});
+     if(app.find("photoshop")!=std::string::npos||app.find("gimp")!=std::string::npos)notes->push_back("Editor-related string in JPEG APP1 metadata (not proof of forgery).");
+    }
    }
    i+=n;
   }
@@ -147,7 +234,14 @@ void probe(const std::vector<uint8_t>& b,std::vector<std::string>* notes=nullptr
      jpegQuantization->evidence.push_back(std::move(evidence));
     }
    }else jpegQuantization->limitations.push_back("No DQT table was found before the first scan marker.");
-   jpegQuantization->elapsed_ms=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-engineStart).count());
+   jpegQuantization->elapsed_ms=quantElapsed;
+  }
+  if(exifMetadata){
+   if(!exifPresent)addExifEvidence(*exifMetadata,exifEvidenceTruncated,"No EXIF APP1 segment present.");
+   if(exifEvidenceTruncated)exifMetadata->limitations.push_back("EXIF evidence output was capped to a bounded number of fields and segments.");
+   if(exifMalformed)exifMetadata->limitations.push_back("At least one EXIF APP1 block was malformed or outside the segment bounds.");
+   exifMetadata->status=exifParsed&&!exifMalformed?EngineStatus::analyzed:EngineStatus::insufficient_input;
+   exifMetadata->elapsed_ms=exifElapsed;
   }
   return;
  }
@@ -251,8 +345,8 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
  }else if(jpeg||png||tiff){
   d.format=jpeg?"JPEG":png?"PNG":"TIFF";if(tiff)d.notes.push_back("Only first TIFF page analyzed.");
   // OpenCV extracts raster, not EXIF. Do not treat absence of metadata as clean.
-  d.notes.push_back("Image metadata not authenticated; EXIF history is not analyzed. Alpha and high bit depth are converted to 8-bit RGB.");
-  if(jpeg){EngineResult quantization;probe(bytes,&d.notes,&quantization);d.engine_results.push_back(std::move(quantization));}
+  d.notes.push_back("Image metadata is not authenticated or fully parsed; JPEG reports only selected EXIF fields. Alpha and high bit depth are converted to 8-bit RGB.");
+  if(jpeg){EngineResult quantization,exif;probe(bytes,&d.notes,&quantization,&exif);d.engine_results.push_back(std::move(quantization));d.engine_results.push_back(std::move(exif));}
   else probe(bytes,&d.notes);
   control.notify(0,1);page(d,decode(bytes),jpeg,ocr.get(),net.get(),budget,AnalysisBudget::previewEdge(1),control);control.notify(1,1);
  }else throw std::runtime_error("Unsupported input format (use PDF, JPEG, PNG or TIFF)");

@@ -30,5 +30,19 @@
 - `document_integration` روی JPEG مصنوعی، ۶۴ مقدار گزارش‌شده را با بایت‌های DQT اصلی مقایسه کرد، رد مقدار صفر را بررسی کرد و انتقال نتیجه از worker ویندوز را گذراند. `worker_protocol` round-trip و رد وضعیت/ناحیهٔ نامعتبر را بررسی کرد.
 - portable package، CLI/OCR انگلیسی، OCR فارسی در مسیر Unicode، SHA ورودی و lifecycle پنجرهٔ بومی موفق شدند. job انتشار روی PR طبق workflow اجرا نمی‌شود.
 - artifact run #44 با SHA بیرونی `7da475ea3d10f649e6df8c90f8cb6df2fc4e87d2255d83bbc6429e0e996332bc` و portable ZIP داخلی 23,791,497 بایت / SHA-256 `e22ba7cfca05b8dedcd91d13f087a1006cd347c7e42e1451cdf26226cb941740` تطبیق داده شد؛ وجود فایل‌های اجرا، README، OCR و مجوزها بررسی شد.
-- CMake محلی در PATH موجود نیست. پس از تغییرات مستندات، head نهایی PR به run مستقل نیاز دارد.
+- CMake محلی در PATH موجود نیست. Run #45 روی head نهایی مستندات و PR #7 گذشت.
 - آزمون مصنوعی فقط صحت parser/پروتکل مهندسی را می‌سنجد؛ دیتاست واقعی مجاز، نرخ خطا یا اعتبار میدانی را نمی‌سنجد.
+
+## انتشار Stage 03 روی main
+
+- Run [#45](https://github.com/ali-yousefipour/SanadYar/actions/runs/50191991556) روی head نهایی PR #7 یعنی `412f6d6bd079de10509a4baced83e3ee9f8f5e01` موفق بود. Run [#46](https://github.com/ali-yousefipour/SanadYar/actions/runs/50192558266) روی merge commit `b4a411e2de4531470480735fb642958791ca7001` نیز هر دو job و انتشار را گذراند.
+- [Preview Stage 03](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001) به SHA ادغام اشاره می‌کند. ZIP برابر 23,791,413 بایت و SHA-256 آن `bde9f1f768cc2e0a4f2be6f6bf44a30b131851aee7140e29121fa5e776bab7b0` است؛ digest با `SHA256SUMS.txt` تطبیق داده شد.
+- ZIP منتشرشده در CLI روی fixture JPEG مصنوعیِ ذخیره‌شده زیر مسیر فارسی اجرا شد؛ گزارش شامل `jpeg-quantization-tables v1.0` بود و SHA-256 گزارش با بایت‌های fixture برابر شد.
+- شواهد بسته شامل OCR فارسی/انگلیسی و چرخهٔ عمر پنجرهٔ بومی است؛ انتخاب فایل و ذخیره گزارش از طریق UI، نصب پاک Windows 10/11، stress سقف‌های منابع، fuzz/sanitizer کامل و ارزیابی میدانی هنوز انجام نشده‌اند.
+
+## Stage 03 ادامه — EXIF محدود
+
+- fixture جدید در `document_integration` جدول پایهٔ تگ‌ها را در هر دو endian، تاریخ‌ها، ابعاد، Orientation، وجود GPS pointer بدون مختصات و offset خارج از محدوده می‌سنجد. آزمون بایت‌های اصلی و SHA نیز حفظ شده است.
+- Run [#47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit `b795acea72b860ddf193ee9e8914c8761834a897` موفق شد: Core ۳/۳؛ Windows Release و CTest ۵/۵، از جمله `document_integration`, `copy_move_sift_synthetic` و `worker_protocol`.
+- CLI بسته OCR انگلیسی `TEST` را خواند؛ CLI بسته در مسیر Unicode OCR فارسی، SHA ورودی و lifecycle پنجرهٔ بومی را نیز گذراند. پس از ثبت همین شواهد، تغییر مستندات نیازمند CI روی head نهایی است.
+- این آزمون‌ها synthetic/engineering هستند و نرخ خطای میدانی یا دقت کارشناسی را نمی‌سنجند.
