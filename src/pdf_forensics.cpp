@@ -54,6 +54,24 @@ std::size_t skipWhitespaceAndComments(std::string_view data, std::size_t positio
     return position;
 }
 
+std::size_t skipWhitespaceAndCommentsBeforeEof(std::string_view data, std::size_t position, std::size_t end)
+{
+    end = std::min(end, data.size());
+    while (position < end) {
+        if (isPdfWhitespace(data[position])) {
+            ++position;
+            continue;
+        }
+        if (end - position >= 5 && data.substr(position, 5) == "%%EOF") break;
+        if (data[position] == '%') {
+            while (position < end && data[position] != '\n' && data[position] != '\r') ++position;
+            continue;
+        }
+        break;
+    }
+    return position;
+}
+
 bool hasKeywordAt(std::string_view data, std::size_t position, std::string_view keyword)
 {
     if (position > data.size() || keyword.size() > data.size() - position ||
@@ -79,8 +97,8 @@ std::optional<std::size_t> findLatestStartXref(std::string_view data)
             if (cursor > digitsBegin) {
                 std::uint64_t offset{};
                 const auto parsed = std::from_chars(data.data() + digitsBegin, data.data() + cursor, offset);
-                auto tail = skipWhitespaceAndComments(data, cursor, entryEnd);
-                if (parsed.ec == std::errc{} && tail + 5 <= entryEnd && data.substr(tail, 5) == "%%EOF" &&
+                auto tail = skipWhitespaceAndCommentsBeforeEof(data, cursor, entryEnd);
+                if (parsed.ec == std::errc{} && hasKeywordAt(data, tail, "%%EOF") &&
                     offset < data.size()) {
                     return static_cast<std::size_t>(offset);
                 }
