@@ -139,7 +139,11 @@ int main(){
  CHECK(hasExifEvidence("Make=Acme")&&hasExifEvidence("Model=Model-X")&&hasExifEvidence("Software=Editor"));
  CHECK(hasExifEvidence("ImageWidth=1600")&&hasExifEvidence("ImageLength=1200")&&hasExifEvidence("Orientation=6"));
  CHECK(hasExifEvidence("DateTime=2024:01:02 03:04:05")&&hasExifEvidence("DateTimeOriginal=2023:12:31 23:59:59")&&hasExifEvidence("DateTimeDigitized=2023:12:30 23:59:58"));
- CHECK(hasExifEvidence("date/time strings differ")&&hasExifEvidence("GPS IFD pointer present; coordinates were not extracted")&&!hasExifEvidence("GPSLatitude="));
+ const bool gpsPointerOnly=std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[](const auto& item){return item.find("GPS IFD pointer present at byte=")!=std::string::npos&&item.find("coordinates were not extracted")!=std::string::npos;});
+ CHECK(hasExifEvidence("date/time strings differ")&&gpsPointerOnly&&!hasExifEvidence("GPSLatitude="));
+ CHECK(hasExifEvidence("header-byte-offset=12"));
+ CHECK(std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[](const auto& item){return item.find("Make=Acme")!=std::string::npos&&item.find("entry-byte-offset=46")!=std::string::npos&&item.find("value-byte-offset=134")!=std::string::npos;}));
+ CHECK(std::any_of(exifResult.evidence.begin(),exifResult.evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos&&item.find("entry-byte-offset=70")!=std::string::npos&&item.find("value-byte-offset=78")!=std::string::npos;}));
  CHECK(sy::report(littleExifDoc).find("jpeg-exif-metadata v1.0")!=std::string::npos);
 #ifdef _WIN32
  auto isolatedExif=sy::inspectIsolated(littleExifPath);CHECK(isolatedExif.engine_results.size()==2);
@@ -148,8 +152,8 @@ int main(){
  auto bigExifBytes=makeExifJpeg(false);auto bigExifPath=base/"exif-big.jpg";
  {std::ofstream f(bigExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(bigExifBytes.data()),static_cast<std::streamsize>(bigExifBytes.size()))));}
  auto bigExifDoc=sy::inspect(bigExifPath);CHECK(bigExifDoc.engine_results[1].status==sy::EngineStatus::analyzed);
- CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Make=Acme")!=std::string::npos;}));
- CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos;}));
+ CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Make=Acme")!=std::string::npos&&item.find("entry-byte-offset=46")!=std::string::npos&&item.find("value-byte-offset=134")!=std::string::npos;}));
+ CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos&&item.find("entry-byte-offset=70")!=std::string::npos&&item.find("value-byte-offset=78")!=std::string::npos;}));
  auto malformedExifBytes=littleExifBytes;malformedExifBytes[16]=0xf8;malformedExifBytes[17]=0xff;malformedExifBytes[18]=0xff;malformedExifBytes[19]=0xff;
  auto malformedExifPath=base/"exif-malformed.jpg";{std::ofstream f(malformedExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(malformedExifBytes.data()),static_cast<std::streamsize>(malformedExifBytes.size()))));}
  auto malformedExif=sy::inspect(malformedExifPath);CHECK(malformedExif.engine_results[1].status==sy::EngineStatus::insufficient_input);
