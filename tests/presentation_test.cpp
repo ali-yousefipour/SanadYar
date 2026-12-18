@@ -5,11 +5,14 @@
 
 int main() {
     using namespace sy;
-    const Region noise{32, 64, 32, 32, "noise", 5.2};
+    const Region noise{32, 64, 64, 32, "noise-context-cluster", 5.2};
     const auto noiseText = describeFinding(noise);
-    CHECK(noiseText.title.find("نویز") != std::string::npos);
-    CHECK(noiseText.explanation.find("تفاوت") != std::string::npos);
+    CHECK(noiseText.title.find("نشانهٔ کمکی") != std::string::npos);
+    CHECK(noiseText.explanation.find("گروه‌بندی") != std::string::npos);
     CHECK(noiseText.caution.find("به‌تنهایی") != std::string::npos);
+    CHECK(engineDisplayName(noise.engine).find("نشانهٔ کمکی") != std::string::npos);
+    CHECK(localizeNote("Noise tile deviations grouped into 2 contextual regions from 7 tiles; noise alone is not a localized manipulation finding.")
+              .find("7 بلوک در 2 ناحیه") != std::string::npos);
 
     const Region copy{64, 96, 32, 32, "exact-copy", 1.0};
     const auto copyText = describeFinding(copy);

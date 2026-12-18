@@ -9,10 +9,10 @@ bool startsWith(std::string_view value, std::string_view prefix) {
 } // namespace
 
 FindingDescription describeFinding(const Region& region) {
-    if (region.engine == "noise") {
-        return {"ناهمخوانی الگوی نویز",
-                "میزان تغییرات ریز بافت این ناحیه با بخش‌های هم‌روشنایی و هم‌لبهٔ تصویر تفاوت دارد.",
-                "این اختلاف ممکن است از بافت کاغذ، نور، اسکن، فشرده‌سازی یا ویرایش ناشی شود و به‌تنهایی دستکاری را نشان نمی‌دهد."};
+    if (region.engine == "noise-context-cluster" || region.engine == "noise") {
+        return {"ناهمخوانی بافت نویز (نشانهٔ کمکی)",
+                "چند بلوک مجاور با الگوی نویز متفاوت در یک محدوده گروه‌بندی شده‌اند؛ مقدار خام، بیشترین انحراف میان بلوک‌های آن محدوده است.",
+                "این اختلاف ممکن است از بافت کاغذ، نور، اسکن یا فشرده‌سازی ناشی شود. نویز به‌تنهایی یافتهٔ موضعیِ دستکاری نیست و باید همراه شواهد مستقل بررسی شود."};
     }
     if (region.engine == "chroma") {
         return {"تفاوت رنگ (نشانهٔ دستکاری نیست)",
@@ -53,7 +53,7 @@ std::string engineDisplayName(std::string_view id) {
     if (id == "jpeg-quantization-tables") return "جدول‌های کوانتیزه‌سازی JPEG";
     if (id == "jpeg-exif-metadata") return "فرادادهٔ EXIF در JPEG";
     if (id == "jpeg-dct-histogram-periodicity") return "آمار تناوب ضرایب DCT در JPEG (آزمایشی)";
-    if (id == "noise") return "ناهمخوانی الگوی نویز";
+    if (id == "noise-context-cluster" || id == "noise") return "ناهمخوانی بافت نویز (نشانهٔ کمکی)";
     if (id == "chroma") return "تفاوت رنگ (نشانهٔ دستکاری نیست)";
     if (id == "jpeg-ela") return "ناهمخوانی بازفشرده‌سازی JPEG";
     if (id == "exact-copy") return "بلوک پیکسلی تکراری";
@@ -86,6 +86,18 @@ std::string engineStatusLabel(EngineStatus status) {
 }
 
 std::string localizeNote(std::string_view note) {
+    constexpr std::string_view noiseGrouped = "Noise tile deviations grouped into ";
+    if (startsWith(note, noiseGrouped)) {
+        const auto separator = note.find(" contextual regions from ", noiseGrouped.size());
+        const auto ending = note.find(" tiles;", separator == std::string_view::npos ? 0 : separator + 1);
+        if (separator != std::string_view::npos && ending != std::string_view::npos) {
+            const auto regions = note.substr(noiseGrouped.size(), separator - noiseGrouped.size());
+            const auto tiles = note.substr(separator + std::string_view(" contextual regions from ").size(),
+                                           ending - (separator + std::string_view(" contextual regions from ").size()));
+            return "انحراف نویزِ " + std::string(tiles) + " بلوک در " + std::string(regions) +
+                   " ناحیهٔ پیوسته گروه‌بندی شد؛ نویز به‌تنهایی یافتهٔ موضعیِ دستکاری نیست.";
+        }
+    }
     if (note == "Color-only variation is not listed as a localized manipulation indicator; stamps, ink and colored printing can be normal.")
         return "اختلاف رنگ به‌تنهایی به‌عنوان ناحیهٔ دستکاری علامت‌گذاری نمی‌شود؛ مهر، جوهر و چاپ رنگی می‌توانند طبیعی باشند.";
     constexpr std::string_view barcodePayload = "ZXing QR/barcode payload (unverified): ";

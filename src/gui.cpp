@@ -22,6 +22,7 @@ constexpr COLORREF APP_BACKGROUND = RGB(243, 246, 250);
 constexpr COLORREF PANEL_BORDER = RGB(220, 226, 234);
 constexpr COLORREF MUTED_TEXT = RGB(78, 91, 108);
 constexpr COLORREF MARK_COLOR = RGB(191, 131, 38);
+constexpr COLORREF NOISE_CONTEXT_COLOR = RGB(96, 119, 139);
 constexpr COLORREF SELECTED_COLOR = RGB(37, 99, 235);
 
 HWND mainWindow{}, openBtn{}, saveBtn{}, combo{}, overlay{}, barcodeReport{}, headerTitle{}, headerSubtitle{};
@@ -610,7 +611,9 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
                     for (std::size_t i = 0; i < page.regions.size(); ++i) {
                         const auto& region = page.regions[i];
                         const bool selected = static_cast<int>(i) == selectedFinding;
-                        HPEN pen = CreatePen(PS_SOLID, selected ? scale(3) : scale(2), selected ? SELECTED_COLOR : MARK_COLOR);
+                        const COLORREF markerColor = selected ? SELECTED_COLOR
+                            : region.engine == "noise-context-cluster" ? NOISE_CONTEXT_COLOR : MARK_COLOR;
+                        HPEN pen = CreatePen(PS_SOLID, selected ? scale(3) : scale(2), markerColor);
                         HGDIOBJ oldPen = SelectObject(dc, pen);
                         const int sourceWidth = std::max(1, page.width);
                         const int sourceHeight = std::max(1, page.height);

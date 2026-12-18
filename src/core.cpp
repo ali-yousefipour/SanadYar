@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <map>
 #include <openssl/evp.h>
+#include <queue>
 #include <sstream>
 #include <stdexcept>
 namespace sy {
@@ -89,6 +90,43 @@ Page analyze(const Image& im,const Image* jpeg) {
     same=std::equal(im.rgb.begin()+(size_t(t.y+y)*w+t.x)*3,im.rgb.begin()+(size_t(t.y+y)*w+t.x+t.w)*3,im.rgb.begin()+(size_t(a->y+y)*w+a->x)*3);
    if(same){p.regions.push_back({a->x,a->y,a->w,a->h,"exact-copy",1});p.regions.push_back({t.x,t.y,t.w,t.h,"exact-copy",1});}
   }
+ }
+ // Noise is a weak, non-specific cue. Merge adjacent anomalous tiles so the UI
+ // presents one contextual area instead of a separate finding for every tile.
+ std::vector<Region> noiseTiles;
+ for(auto it=p.regions.begin();it!=p.regions.end();){
+  if(it->engine=="noise"){noiseTiles.push_back(*it);it=p.regions.erase(it);}else ++it;
+ }
+ if(!noiseTiles.empty()){
+  std::map<std::pair<int,int>,std::size_t> tileAt;
+  for(std::size_t i=0;i<noiseTiles.size();++i)tileAt[{noiseTiles[i].x,noiseTiles[i].y}]=i;
+  std::vector<bool> visited(noiseTiles.size());
+  std::size_t components=0;
+  for(std::size_t start=0;start<noiseTiles.size();++start){
+   if(visited[start])continue;
+   ++components;
+   std::queue<std::size_t> pending;pending.push(start);visited[start]=true;
+   int left=noiseTiles[start].x,top=noiseTiles[start].y;
+   int right=left+noiseTiles[start].w,bottom=top+noiseTiles[start].h;
+   double maximumSignal=noiseTiles[start].signal;
+   while(!pending.empty()){
+    const auto index=pending.front();pending.pop();const auto& current=noiseTiles[index];
+    left=std::min(left,current.x);top=std::min(top,current.y);
+    right=std::max(right,current.x+current.w);bottom=std::max(bottom,current.y+current.h);
+    maximumSignal=std::max(maximumSignal,current.signal);
+    for(int dy=-block;dy<=block;dy+=block)for(int dx=-block;dx<=block;dx+=block){
+     if(dx==0&&dy==0)continue;
+     auto neighbor=tileAt.find({current.x+dx,current.y+dy});
+     if(neighbor!=tileAt.end()&&!visited[neighbor->second]){
+      visited[neighbor->second]=true;pending.push(neighbor->second);
+     }
+    }
+   }
+   p.regions.push_back({left,top,right-left,bottom-top,"noise-context-cluster",maximumSignal});
+  }
+  p.notes.push_back("Noise tile deviations grouped into "+std::to_string(components)+
+                    " contextual regions from "+std::to_string(noiseTiles.size())+
+                    " tiles; noise alone is not a localized manipulation finding.");
  }
  std::stable_sort(p.regions.begin(),p.regions.end(),[](const Region& a,const Region& b){return a.signal>b.signal;});
  if(p.regions.size()>300){p.regions.resize(300);p.notes.push_back("Display capped at 300 indicators.");}
