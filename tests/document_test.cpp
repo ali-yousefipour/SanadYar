@@ -223,8 +223,6 @@ int main(){
  CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));
  CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);
  CHECK(std::any_of(pd.engine_results[1].evidence.begin(),pd.engine_results[1].evidence.end(),[](const auto& item){return item.find("No AcroForm")!=std::string::npos;}));
- auto isolatedPdf=sy::inspectIsolated(valid);CHECK(isolatedPdf.engine_results.size()==2);
- for(size_t i=0;i<pd.engine_results.size();++i){CHECK(isolatedPdf.engine_results[i].id==pd.engine_results[i].id);CHECK(isolatedPdf.engine_results[i].evidence==pd.engine_results[i].evidence);CHECK(isolatedPdf.engine_results[i].settings==pd.engine_results[i].settings);}
  auto incrementalPdf=pdf;std::vector<std::pair<unsigned,std::string>> updates{
   {1,"<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>"},
   {6,"<< /Fields [7 0 R 9 0 R] >>"},

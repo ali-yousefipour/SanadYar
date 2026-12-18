@@ -25,6 +25,14 @@ int main() {
     engine.settings = {{"source", "original bytes"}};
     engine.elapsed_ms = 2;
     source.engine_results.push_back(engine);
+    sy::EngineResult pdfEngine;
+    pdfEngine.id = "pdf-revision-chain";
+    pdfEngine.version = "1.0";
+    pdfEngine.status = sy::EngineStatus::analyzed;
+    pdfEngine.evidence = {"parsed_revision_count=2 file_bytes=1024"};
+    pdfEngine.limitations = {"Older object versions are not reconstructed."};
+    pdfEngine.settings = {{"max_total_xref_scan_bytes", "16777216"}};
+    source.engine_results.push_back(pdfEngine);
 
     auto encoded = sy::worker::encodeDocument(source);
     auto decoded = sy::worker::decodeDocument(encoded);
@@ -34,7 +42,7 @@ int main() {
     CHECK(decoded.pages[0].regions[0].signal == 0.625);
     CHECK(decoded.previews[0].rgb == source.previews[0].rgb);
     CHECK(decoded.ocr[0] == source.ocr[0] && decoded.notes == source.notes);
-    CHECK(decoded.engine_results.size() == 1);
+    CHECK(decoded.engine_results.size() == 2);
     CHECK(decoded.engine_results[0].id == engine.id && decoded.engine_results[0].version == engine.version);
     CHECK(decoded.engine_results[0].status == sy::EngineStatus::analyzed);
     CHECK(decoded.engine_results[0].evidence == engine.evidence && decoded.engine_results[0].settings == engine.settings);
@@ -43,6 +51,8 @@ int main() {
     CHECK(decoded.engine_results[0].region->x == 10 && decoded.engine_results[0].region->h == 13);
     CHECK(decoded.engine_results[0].raw_signal == engine.raw_signal);
     CHECK(decoded.engine_results[0].signal_description == engine.signal_description);
+    CHECK(decoded.engine_results[1].id == pdfEngine.id && decoded.engine_results[1].evidence == pdfEngine.evidence);
+    CHECK(decoded.engine_results[1].limitations == pdfEngine.limitations && decoded.engine_results[1].settings == pdfEngine.settings);
 
     auto requestBytes = sy::worker::encodeRequest({std::filesystem::path(u8"C:/اسناد/نمونه.png"),
                                                     std::filesystem::path(u8"C:/برنامه/tessdata"), {}});
