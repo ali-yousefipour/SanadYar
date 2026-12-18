@@ -3,6 +3,7 @@
 ## Unreleased — experimental JPEG DCT statistic
 
 - Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.
+- Moved the libjpeg error/`longjmp` reader into a C translation unit and spread the 150,000-block sampling cap uniformly over the component grid.
 - Added synthetic histogram controls and JPEG coefficient-reader fixtures, including an oversized-dimension guard before coefficient arrays are read.
 - Preserve the vcpkg binary cache across dependency-manifest changes by restoring only the same toolchain revision's cache prefix; vcpkg still verifies each package ABI before reuse.
 

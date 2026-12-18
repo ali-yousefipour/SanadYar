@@ -122,8 +122,9 @@ EngineResult inspectJpegDctPeriodicity(std::span<const std::uint8_t> bytes) {
     auto coefficientData = std::make_unique<detail::JpegDctReadData>();
     detail::readJpegDctCoefficients(bytes.data(), static_cast<unsigned long>(bytes.size()),
                                     coefficientData.get());
-    if (coefficientData->status != detail::JpegDctReadStatus::success) {
-        switch (coefficientData->status) {
+    const auto readStatus = static_cast<detail::JpegDctReadStatus>(coefficientData->status);
+    if (readStatus != detail::JpegDctReadStatus::success) {
+        switch (readStatus) {
         case detail::JpegDctReadStatus::header_unavailable:
         case detail::JpegDctReadStatus::unsupported_layout:
         case detail::JpegDctReadStatus::dimensions_exceed_limit:
