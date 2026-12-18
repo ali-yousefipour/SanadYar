@@ -15,9 +15,9 @@ FindingDescription describeFinding(const Region& region) {
                 "این اختلاف ممکن است از بافت کاغذ، نور، اسکن، فشرده‌سازی یا ویرایش ناشی شود و به‌تنهایی دستکاری را نشان نمی‌دهد."};
     }
     if (region.engine == "chroma") {
-        return {"ناهمخوانی رنگ موضعی",
-                "دامنهٔ اختلاف کانال‌های رنگی این ناحیه با نواحی تصویریِ قابل‌مقایسه متفاوت است.",
-                "مهر، چاپ رنگی، بازتاب نور، تراز سفیدی و تفاوت اسکنر نیز می‌توانند چنین الگویی بسازند."};
+        return {"تفاوت رنگ (نشانهٔ دستکاری نیست)",
+                "این ناحیه فقط از نظر رنگ با بخش‌های قابل‌مقایسه تفاوت دارد.",
+                "در موتور فعلی اختلاف رنگ به‌تنهایی یافتهٔ دستکاری محسوب نمی‌شود؛ مهر، جوهر، چاپ رنگی، نور و اسکنر می‌توانند این تفاوت را به‌طور طبیعی ایجاد کنند."};
     }
     if (region.engine == "jpeg-ela") {
         return {"ناهمخوانی در بازفشرده‌سازی JPEG",
@@ -54,7 +54,7 @@ std::string engineDisplayName(std::string_view id) {
     if (id == "jpeg-exif-metadata") return "فرادادهٔ EXIF در JPEG";
     if (id == "jpeg-dct-histogram-periodicity") return "آمار تناوب ضرایب DCT در JPEG (آزمایشی)";
     if (id == "noise") return "ناهمخوانی الگوی نویز";
-    if (id == "chroma") return "ناهمخوانی رنگ موضعی";
+    if (id == "chroma") return "تفاوت رنگ (نشانهٔ دستکاری نیست)";
     if (id == "jpeg-ela") return "ناهمخوانی بازفشرده‌سازی JPEG";
     if (id == "exact-copy") return "بلوک پیکسلی تکراری";
     if (id == "zxing-barcode-reader") return "خوانش QR و بارکد (ZXing-C++)";
@@ -86,6 +86,8 @@ std::string engineStatusLabel(EngineStatus status) {
 }
 
 std::string localizeNote(std::string_view note) {
+    if (note == "Color-only variation is not listed as a localized manipulation indicator; stamps, ink and colored printing can be normal.")
+        return "اختلاف رنگ به‌تنهایی به‌عنوان ناحیهٔ دستکاری علامت‌گذاری نمی‌شود؛ مهر، جوهر و چاپ رنگی می‌توانند طبیعی باشند.";
     constexpr std::string_view barcodePayload = "ZXing QR/barcode payload (unverified): ";
     if (startsWith(note, barcodePayload))
         return "محتوای رمزگشایی‌شدهٔ QR/بارکد (اعتبارسنجی‌نشده): " + std::string(note.substr(barcodePayload.size()));

@@ -28,12 +28,13 @@ double median(std::vector<double> v) {
  if(v.empty()) return 0;
  auto m=v.begin()+v.size()/2;std::nth_element(v.begin(),m,v.end());return *m;
 }
-struct Tile {int x,y,w,h;double mean,gradient,noise,chroma,ela; int group;};
+struct Tile {int x,y,w,h;double mean,gradient,noise,ela; int group;};
 }
 Page analyze(const Image& im,const Image* jpeg) {
  im.validate(); if(jpeg){jpeg->validate();if(jpeg->w!=im.w||jpeg->h!=im.h)throw std::runtime_error("ELA geometry mismatch");}
  Page p; p.width=im.w;p.height=im.h;
  p.notes={"Indicators are not a verdict. Repeated forms, stamps, compression, scanner and paper variations may cause alerts.",
+          "Color-only variation is not listed as a localized manipulation indicator; stamps, ink and colored printing can be normal.",
           "No alert does not establish authenticity. Rescanning and low resolution can erase evidence."};
  if(im.w<160||im.h<160){p.notes.push_back("Resolution insufficient for tile comparisons.");return p;}
  const int w=im.w,h=im.h;
@@ -42,22 +43,20 @@ Page analyze(const Image& im,const Image* jpeg) {
  std::vector<Tile> tiles;
  constexpr int block=32;
  for(int y=1;y+block<h;y+=block)for(int x=1;x+block<w;x+=block){
-  double m=0,g=0,n=0,c=0,e=0; int k=0,flat=0;
+  double m=0,g=0,n=0,e=0; int k=0,flat=0;
   for(int j=y;j<y+block;++j)for(int i=x;i<x+block;++i){
    const size_t a=size_t(j)*w+i;double v=gray[a];
    double gx=gray[a+1]-gray[a-1], gy=gray[a+w]-gray[a-w];
    double grad=std::abs(gx)+std::abs(gy);
    m+=v;g+=grad;++k;
    if(grad<18){n+=std::abs(4*v-gray[a-1]-gray[a+1]-gray[a-w]-gray[a+w]);++flat;}
-   const int r=im.rgb[a*3],gg=im.rgb[a*3+1],b=im.rgb[a*3+2];
-   c+=std::max({r,gg,b})-std::min({r,gg,b});
    if(jpeg)for(int q=0;q<3;++q)e+=std::abs(int(im.rgb[a*3+q])-int(jpeg->rgb[a*3+q]))/3.;
   }
   m/=k;g/=k;
   if(flat<k/4)continue;
   // Compare only similar brightness and edge-density classes.
   int group=int(m/32)*8+std::min(7,int(g/12));
-  tiles.push_back({x,y,block,block,m,g,n/flat,c/k,e/k,group});
+  tiles.push_back({x,y,block,block,m,g,n/flat,e/k,group});
  }
  if(tiles.size()<12){p.notes.push_back("Insufficient comparable image areas.");return p;}
  p.evaluable=true;
@@ -75,7 +74,6 @@ Page analyze(const Image& im,const Image* jpeg) {
   }
  };
  scan(&Tile::noise,"noise",0.7);
- scan(&Tile::chroma,"chroma",1.3);
  if(jpeg)scan(&Tile::ela,"jpeg-ela",1.0);else p.notes.push_back("JPEG ELA not applicable to this input.");
  // Exact duplicated textured, non-overlapping 32x32 blocks. Repeated text may be legitimate.
  std::map<uint64_t,const Tile*> seen;

@@ -21,6 +21,8 @@ int main() {
     const Region barcode{120, 80, 90, 90, "zxing-barcode", 0.0};
     CHECK(describeFinding(barcode).title.find("بارکد") != std::string::npos);
     CHECK(describeFinding(barcode).caution.find("تطبیق") != std::string::npos);
+    const Region colorOnly{97, 97, 32, 32, "chroma", 9.0};
+    CHECK(describeFinding(colorOnly).caution.find("به‌تنهایی یافتهٔ دستکاری محسوب نمی‌شود") != std::string::npos);
     CHECK(engineDisplayName("zxing-barcode-reader").find("ZXing") != std::string::npos);
     CHECK(engineSummary("zxing-barcode-reader").find("استعلام") != std::string::npos);
     CHECK(engineDisplayName("jpeg-dct-histogram-periodicity").find("آزمایشی") != std::string::npos);
@@ -29,6 +31,8 @@ int main() {
     CHECK(localizeNote("Editor-related string in JPEG APP1 metadata (not proof of forgery).")
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);
     CHECK(localizeNote("OCR not requested.").find("درخواست نشده") != std::string::npos);
+    CHECK(localizeNote("Color-only variation is not listed as a localized manipulation indicator; stamps, ink and colored printing can be normal.")
+              .find("مهر، جوهر و چاپ رنگی") != std::string::npos);
     CHECK(localizeNote("ZXing QR/barcode payload (unverified): code").find("اعتبارسنجی‌نشده") != std::string::npos);
     CHECK(localizeNote("ZXing QR/barcode symbol decoded [QR_CODE]; payload text is available only by explicit report opt-in.")
               .find("انتخاب صریح") != std::string::npos);
