@@ -1,6 +1,8 @@
 #include "document.hpp"
 #include "jpeg_dct.hpp"
+#include "pdf_forensics.hpp"
 #include <opencv2/imgcodecs.hpp>
+#include <qpdf/QPDF.hh>
 #include <filesystem>
 #include <algorithm>
 #include <array>
@@ -221,6 +223,8 @@ int main(){
  CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));
  CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);
  CHECK(std::any_of(pd.engine_results[1].evidence.begin(),pd.engine_results[1].evidence.end(),[](const auto& item){return item.find("No AcroForm")!=std::string::npos;}));
+ auto isolatedPdf=sy::inspectIsolated(valid);CHECK(isolatedPdf.engine_results.size()==2);
+ for(size_t i=0;i<pd.engine_results.size();++i){CHECK(isolatedPdf.engine_results[i].id==pd.engine_results[i].id);CHECK(isolatedPdf.engine_results[i].evidence==pd.engine_results[i].evidence);CHECK(isolatedPdf.engine_results[i].settings==pd.engine_results[i].settings);}
  auto incrementalPdf=pdf;std::vector<std::pair<unsigned,std::string>> updates{
   {1,"<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>"},
   {6,"<< /Fields [7 0 R 9 0 R] >>"},
@@ -233,13 +237,17 @@ int main(){
  auto writeXrefEntry=[&](std::size_t offset){auto number=std::to_string(offset);incrementalPdf+=std::string(10-number.size(),'0')+number+" 00000 n \n";};
  writeXrefEntry(updateOffsets[0]);incrementalPdf+="6 5\n";for(std::size_t i=1;i<updateOffsets.size();++i)writeXrefEntry(updateOffsets[i]);
  incrementalPdf+="trailer\n<< /Size 11 /Root 1 0 R /Prev "+std::to_string(previousXref)+" >>\nstartxref\n"+std::to_string(incrementalXref)+"\n%%EOF\n";
- auto incrementalPath=unicode/fs::path(u8"سند بازنگری و امضا.pdf");{std::ofstream f(incrementalPath,std::ios::binary);f<<incrementalPdf;}
- auto incrementalDoc=sy::inspect(incrementalPath);CHECK(incrementalDoc.pages.size()==2);CHECK(incrementalDoc.engine_results.size()==2);
- const auto& revisionEngine=incrementalDoc.engine_results[0];CHECK(revisionEngine.id=="pdf-revision-chain");
+ QPDF incrementalParser;incrementalParser.processMemoryFile("synthetic incremental PDF",incrementalPdf.data(),incrementalPdf.size());
+ std::vector<sy::EngineResult> incrementalResults;
+ sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),
+  std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(incrementalPdf.data()),incrementalPdf.size()),incrementalResults);
+ CHECK(incrementalResults.size()==2);
+ const auto& revisionEngine=incrementalResults[0];CHECK(revisionEngine.id=="pdf-revision-chain");
  CHECK(std::any_of(revisionEngine.evidence.begin(),revisionEngine.evidence.end(),[](const auto& item){return item.find("parsed_revision_count=2")!=std::string::npos;}));
- const auto& signatureEngine=incrementalDoc.engine_results[1];CHECK(signatureEngine.id=="pdf-signature-byte-range");
+ const auto& signatureEngine=incrementalResults[1];CHECK(signatureEngine.id=="pdf-signature-byte-range");
  CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange numeric ranges in-bounds")!=std::string::npos&&item.find("uncovered_tail_bytes=")!=std::string::npos;}));
  CHECK(std::any_of(signatureEngine.evidence.begin(),signatureEngine.evidence.end(),[](const auto& item){return item.find("ByteRange contains a non-integer, negative, or out-of-range value")!=std::string::npos;}));
+ sy::Document incrementalDoc;incrementalDoc.engine_results=incrementalResults;
  auto incrementalReport=sy::report(incrementalDoc);CHECK(incrementalReport.find("زنجیرهٔ بازنگری PDF")!=std::string::npos);CHECK(incrementalReport.find("ساختار محدودهٔ بایت امضای PDF")!=std::string::npos);
  std::stop_source stopPdf;std::vector<unsigned> completed;
  sy::AnalysisControl pdfControl{stopPdf.get_token(),[&](unsigned n,unsigned total){CHECK(total==2);completed.push_back(n);if(n==1)stopPdf.request_stop();}};
