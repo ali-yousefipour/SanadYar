@@ -23,5 +23,7 @@ int main() {
     CHECK(engineStatusLabel(EngineStatus::insufficient_input).find("کافی") != std::string::npos);
     CHECK(localizeNote("Editor-related string in JPEG APP1 metadata (not proof of forgery).")
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);
+    CHECK(localizeNote("OCR not requested.").find("درخواست نشده") != std::string::npos);
+    CHECK(localizeNote("Copy-move SIFT v1 unavailable: test reason").find("در دسترس نبود") != std::string::npos);
     return 0;
 }

@@ -93,8 +93,31 @@ std::string localizeNote(std::string_view note) {
         return "موتور SIFT دو ناحیهٔ جفت را با تطبیق ویژگی‌ها و RANSAC پیدا کرده است. جزئیات فنیِ تطبیق در بخش شواهد خام گزارش آمده است؛ ترتیب دو ناحیه مبدأ را مشخص نمی‌کند.";
     if (startsWith(note, "Copy-move SIFT v1 found no displaced keypoint pair"))
         return "جفت ناحیهٔ جابه‌جا‌شده‌ای از آستانه‌های فعلی عبور نکرد؛ این نتیجه وجود محتوای تکراری را رد نمی‌کند.";
+    constexpr std::string_view siftElapsed = "Copy-move SIFT v1 elapsed_ms=";
+    if (startsWith(note, siftElapsed))
+        return "زمان اجرای موتور جفت‌یابی SIFT (میلی‌ثانیه): " + std::string(note.substr(siftElapsed.size()));
+    constexpr std::string_view siftUnavailable = "Copy-move SIFT v1 unavailable: ";
+    if (startsWith(note, siftUnavailable))
+        return "موتور SIFT در این اجرا در دسترس نبود. جزئیات فنی در متن خام گزارش حفظ شده است: " + std::string(note.substr(siftUnavailable.size()));
+    if (startsWith(note, "Copy-move SIFT v1: "))
+        return "محدوده و آستانه‌های فعلی موتور جفت‌یابی SIFT در یادداشت فنی آمده‌اند؛ مقدار سیگنال این موتور احتمال نیست.";
     if (note == "OpenCV could not complete the bounded feature analysis.")
         return "موتور ویژگی‌ها نتوانست تحلیل محدودشده را کامل کند.";
+    if (note == "External model scores are uncalibrated unless independently validated; border patches may be omitted.")
+        return "مقدار مدل خارجی بدون ارزیابی مستقل کالیبره نیست؛ ممکن است وصله‌های لبهٔ تصویر هم کنار گذاشته شوند.";
+    if (note == "OCR output truncated at 1 MiB per page.")
+        return "برای محدودکردن مصرف منابع، متن OCR هر صفحه پس از یک مگابایت بریده شده است.";
+    if (note == "PDF pages rendered at up to 300 DPI / 3508px. Pixel findings refer to rendered pages, not original embedded image pixels.")
+        return "صفحه‌های PDF حداکثر با ۳۰۰ DPI یا ضلع ۳۵۰۸ پیکسل رندر می‌شوند؛ مختصات یافته‌ها به تصویر رندرشده اشاره دارد، نه تصویر تعبیه‌شدهٔ اصلی.";
+    if (startsWith(note, "OCR unavailable: "))
+        return "موتور OCR در دسترس نیست. جزئیات فنی در متن خام گزارش حفظ شده است: " + std::string(note.substr(17));
+    if (note == "OCR not requested.")
+        return "در این اجرا استخراج متن OCR درخواست نشده است.";
+    constexpr std::string_view onnxHash = "External ONNX SHA-256: ";
+    if (startsWith(note, onnxHash))
+        return "هش SHA-256 مدل ONNX واردشده: " + std::string(note.substr(onnxHash.size()));
+    if (note == "AI model not supplied; no AI inference performed.")
+        return "مدل هوش مصنوعی ارائه نشده است؛ هیچ استنتاج مدلی انجام نشد.";
     if (note == "Only first TIFF page analyzed.")
         return "در این نسخه فقط صفحهٔ نخست TIFF تحلیل می‌شود.";
     if (note == "Image metadata is not authenticated or fully parsed; JPEG reports only selected EXIF fields. Alpha and high bit depth are converted to 8-bit RGB.")
