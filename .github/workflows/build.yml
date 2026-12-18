@@ -35,6 +35,8 @@ jobs:
         with:
           path: vcpkg-cache
           key: windows-vcpkg-${{ runner.os }}-${{ steps.vcpkg.outputs.revision }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            windows-vcpkg-${{ runner.os }}-${{ steps.vcpkg.outputs.revision }}-
       - name: Configure Windows build
         shell: pwsh
         run: |

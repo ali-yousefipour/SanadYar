@@ -4,6 +4,7 @@
 
 - Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.
 - Added synthetic histogram controls and JPEG coefficient-reader fixtures, including an oversized-dimension guard before coefficient arrays are read.
+- Preserve the vcpkg binary cache across dependency-manifest changes by restoring only the same toolchain revision's cache prefix; vcpkg still verifies each package ABI before reuse.
 
 ## Stage 03 Preview — EXIF byte provenance
 
