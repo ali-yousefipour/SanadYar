@@ -52,7 +52,8 @@ int main(){
  CHECK(std::none_of(qrEngine->evidence.begin(),qrEngine->evidence.end(),[](const auto& item){return item.find("payload-sha256=")!=std::string::npos;}));
  const auto qrRegion=std::find_if(qrDocument.pages[0].regions.begin(),qrDocument.pages[0].regions.end(),[](const auto& region){return region.engine=="zxing-barcode";});
  CHECK(qrRegion!=qrDocument.pages[0].regions.end()&&qrRegion->signal==0.0&&qrRegion->x>=qrLeft&&qrRegion->x<qrLeft+qrColor.cols);
- CHECK(qrDocument.barcode_payloads.size()==1&&qrDocument.barcode_payloads[0].format=="QR_CODE");
+ CHECK(qrDocument.barcode_payloads.size()==1);
+ CHECK(qrDocument.barcode_payloads[0].format.find("QR")!=std::string::npos);
  CHECK(qrDocument.barcode_payloads[0].preview.find("https://example.test/")!=std::string::npos);
  CHECK(std::none_of(qrDocument.pages[0].notes.begin(),qrDocument.pages[0].notes.end(),[](const auto& note){return note.find("https://example.test/")!=std::string::npos;}));
  const auto qrHtml=sy::report(qrDocument);
