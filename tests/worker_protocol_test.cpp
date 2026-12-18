@@ -25,6 +25,7 @@ int main() {
     engine.settings = {{"source", "original bytes"}};
     engine.elapsed_ms = 2;
     source.engine_results.push_back(engine);
+    source.barcode_payloads.push_back({0, "QR_CODE", 4, std::string(64, 'b'), "test", false});
 
     auto encoded = sy::worker::encodeDocument(source);
     auto decoded = sy::worker::decodeDocument(encoded);
@@ -43,6 +44,10 @@ int main() {
     CHECK(decoded.engine_results[0].region->x == 10 && decoded.engine_results[0].region->h == 13);
     CHECK(decoded.engine_results[0].raw_signal == engine.raw_signal);
     CHECK(decoded.engine_results[0].signal_description == engine.signal_description);
+    CHECK(decoded.barcode_payloads.size() == 1);
+    CHECK(decoded.barcode_payloads[0].page_index == 0 && decoded.barcode_payloads[0].format == "QR_CODE");
+    CHECK(decoded.barcode_payloads[0].byte_count == 4 && decoded.barcode_payloads[0].sha256 == std::string(64, 'b'));
+    CHECK(decoded.barcode_payloads[0].preview == "test" && !decoded.barcode_payloads[0].truncated);
 
     auto requestBytes = sy::worker::encodeRequest({std::filesystem::path(u8"C:/اسناد/نمونه.png"),
                                                     std::filesystem::path(u8"C:/برنامه/tessdata"), {}});
@@ -93,6 +98,11 @@ int main() {
     invalidDocument = source;
     invalidDocument.engine_results[0].region = sy::Region{319, 0, 2, 1, "bad", 1.0};
     invalidDocument.engine_results[0].page_index = 0;
+    rejected = false;
+    try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected);
+    invalidDocument = source;
+    invalidDocument.barcode_payloads[0].page_index = 1;
     rejected = false;
     try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
     CHECK(rejected);

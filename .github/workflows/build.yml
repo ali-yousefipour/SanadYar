@@ -139,6 +139,21 @@ jobs:
           if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch '[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]{2,}') { throw 'Persian OCR text missing from actual OCR section' }
           $inputHash = (Get-FileHash $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
           if (!$html.Contains($inputHash)) { throw 'Report input SHA-256 mismatch' }
+          $qrFixture = Join-Path $env:GITHUB_WORKSPACE 'build/sanadyar-test-fixtures/synthetic-qr.png'
+          if (!(Test-Path $qrFixture)) { throw 'Synthetic QR fixture from document integration test is missing' }
+          $qrDefaultReport = Join-Path $portable 'گزارش QR پیش‌فرض.html'
+          & $cli $qrFixture $qrDefaultReport (Join-Path $portable 'tessdata')
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $qrDefaultReport)) { throw 'Packaged CLI failed to report the synthetic QR fixture' }
+          $qrDefaultHtml = Get-Content $qrDefaultReport -Raw -Encoding UTF8
+          $qrPayload = 'https://example.test/?q=<script>alert(1)</script>'
+          $qrPayloadHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($qrPayload))).ToLowerInvariant()
+          if ($qrDefaultHtml.Contains('https://example.test/') -or $qrDefaultHtml.Contains($qrPayloadHash)) { throw 'Default packaged report exposed sensitive QR payload data' }
+          if (!$qrDefaultHtml.Contains('پیش‌نمایش متن و هش payload در این گزارش درج نشده')) { throw 'Default packaged report omitted the QR privacy notice' }
+          $optInReport = Join-Path $portable 'گزارش با متن QR.html'
+          & $cli $qrFixture $optInReport (Join-Path $portable 'tessdata') '--include-sensitive-barcode-data'
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $optInReport)) { throw 'Packaged CLI rejected the explicit sensitive-payload option' }
+          $optInHtml = Get-Content $optInReport -Raw -Encoding UTF8
+          if (!$optInHtml.Contains('گزارش بررسی فنی سند') -or !$optInHtml.Contains('https://example.test/?q=&lt;script&gt;alert(1)&lt;/script&gt;') -or !$optInHtml.Contains($qrPayloadHash)) { throw 'Packaged CLI opt-in report omitted or mis-escaped synthetic QR evidence' }
           # Package-level EXIF provenance smoke: insert a synthetic, bounded APP1 segment into a valid JPEG.
           function Add-Tiff16 {
             param([System.Collections.Generic.List[byte]]$Bytes,[uint16]$Value)

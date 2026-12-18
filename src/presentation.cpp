@@ -71,7 +71,7 @@ std::string engineSummary(std::string_view id) {
     if (id == "jpeg-dct-histogram-periodicity")
         return "یک آمارهٔ خام و بی‌واحد از تناوب ضرایب JPEG را ثبت می‌کند. این آماره classifier، آستانهٔ تصمیم یا احتمال جعل نیست.";
     if (id == "zxing-barcode-reader")
-        return "خوانش آفلاین QR و قالب‌های پشتیبانی‌شدهٔ بارکد را انجام می‌دهد و محل نماد و محتوای رمزگشایی‌شده را ثبت می‌کند. هیچ استعلام یا سنجش اصالت انجام نمی‌شود.";
+        return "خوانش آفلاین QR و قالب‌های پشتیبانی‌شدهٔ بارکد را انجام می‌دهد و محل نماد و اندازهٔ payload را ثبت می‌کند. پیش‌نمایش متن و هش payload به‌طور پیش‌فرض از گزارش حذف می‌شوند و فقط با انتخاب صریح کاربر درج خواهند شد؛ هیچ استعلام یا سنجش اصالتی انجام نمی‌شود.";
     return "روش فنی، نتیجهٔ خام و محدودیت‌های آن را برای بازبینی ثبت می‌کند.";
 }
 
@@ -96,6 +96,13 @@ std::string localizeNote(std::string_view note) {
             return "محتوای رمزگشایی‌شدهٔ QR/بارکد (اعتبارسنجی‌نشده؛ قالب " +
                    std::string(note.substr(barcodePayloadWithFormat.size(), separator - barcodePayloadWithFormat.size())) +
                    "): " + std::string(note.substr(separator + 3));
+    }
+    constexpr std::string_view barcodeDecoded = "ZXing QR/barcode symbol decoded [";
+    if (startsWith(note, barcodeDecoded)) {
+        const auto separator = note.find("];", barcodeDecoded.size());
+        if (separator != std::string_view::npos)
+            return "کد QR/بارکد رمزگشایی شد؛ قالب: " + std::string(note.substr(barcodeDecoded.size(), separator - barcodeDecoded.size())) +
+                   ". متن کد فقط با انتخاب صریح در گزارش درج می‌شود.";
     }
     if (note == "ZXing barcode scan skipped because the document symbol cap was reached.")
         return "به‌دلیل رسیدن به سقف تعداد کدها، این صفحه اسکن نشد.";

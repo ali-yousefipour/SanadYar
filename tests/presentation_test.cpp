@@ -30,6 +30,8 @@ int main() {
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);
     CHECK(localizeNote("OCR not requested.").find("درخواست نشده") != std::string::npos);
     CHECK(localizeNote("ZXing QR/barcode payload (unverified): code").find("اعتبارسنجی‌نشده") != std::string::npos);
+    CHECK(localizeNote("ZXing QR/barcode symbol decoded [QR_CODE]; payload text is available only by explicit report opt-in.")
+              .find("انتخاب صریح") != std::string::npos);
     CHECK(localizeNote("Copy-move SIFT v1 unavailable: test reason").find("در دسترس نبود") != std::string::npos);
     return 0;
 }

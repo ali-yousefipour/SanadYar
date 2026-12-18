@@ -24,6 +24,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <iterator>
 #include <limits>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -81,7 +82,6 @@ void dimensions(uint64_t w,uint64_t h){
 constexpr unsigned maxBarcodeSymbolsPerPage=8;
 constexpr unsigned maxBarcodeSymbolsPerDocument=64;
 constexpr size_t maxBarcodePreviewBytes=2048;
-constexpr size_t maxBarcodeHexBytes=512;
 constexpr size_t maxBarcodeHashBytes=16*1024;
 
 std::string safeBarcodePreview(std::string_view input,bool& truncated){
@@ -125,16 +125,11 @@ std::string safeBarcodePreview(std::string_view input,bool& truncated){
  return output;
 }
 
-std::string barcodeHex(std::span<const uint8_t> bytes){
- constexpr char digits[]="0123456789abcdef";std::string output;output.reserve(bytes.size()*2);
- for(const auto byte:bytes){output.push_back(digits[byte>>4]);output.push_back(digits[byte&15]);}
- return output;
-}
-
 struct BarcodeScan {
  EngineResult result;
  std::vector<Region> regions;
  std::vector<std::string> notes;
+ std::vector<BarcodePayload> payloads;
 };
 
 BarcodeScan scanBarcodes(const cv::Mat& bgr,unsigned pageIndex,unsigned& documentSymbolCount,const AnalysisControl& control){
@@ -143,11 +138,12 @@ BarcodeScan scanBarcodes(const cv::Mat& bgr,unsigned pageIndex,unsigned& documen
  result.id="zxing-barcode-reader";result.version=ZXing::Version();result.page_index=pageIndex;
  result.settings={{"formats","ZXing supported formats"},{"max_symbols_per_page",std::to_string(maxBarcodeSymbolsPerPage)},
   {"max_symbols_per_document",std::to_string(maxBarcodeSymbolsPerDocument)},{"max_preview_bytes_per_symbol",std::to_string(maxBarcodePreviewBytes)},
+  {"report_payload_policy","omitted by default; explicit report opt-in"},
   {"scan_input","BGR source raster; offline"},{"try_harder","false"},{"try_rotate","true"}};
  result.limitations={"Decoded content is unverified data; no issuer, signature, URL, or official registry is checked.",
   "The position refers to the decoded symbol in the analyzed source raster and is not a manipulation region.",
   "A barcode may be absent, unreadable, copied, forged, or validly encoded; decoding does not establish document authenticity.",
-  "Decoded content may contain private data and is included in the local report."};
+  "Decoded text is retained only as a capped local-memory preview and is omitted from reports unless explicitly requested."};
  const auto finish=[&](){result.elapsed_ms=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-started).count());};
  if(documentSymbolCount>=maxBarcodeSymbolsPerDocument){
   result.status=EngineStatus::insufficient_input;result.limitations.push_back("Document symbol cap reached; this page was not scanned.");
@@ -184,11 +180,11 @@ BarcodeScan scanBarcodes(const cv::Mat& bgr,unsigned pageIndex,unsigned& documen
    result.evidence.push_back(where.str());
    const auto& bytes=barcode.bytes();
    result.evidence.push_back("symbol="+std::to_string(decoded)+"; payload-bytes="+std::to_string(bytes.size()));
-   if(bytes.size()<=maxBarcodeHashBytes)result.evidence.push_back("symbol="+std::to_string(decoded)+"; payload-sha256="+sha256(bytes));
-   if(bytes.size()<=maxBarcodeHexBytes)result.evidence.push_back("symbol="+std::to_string(decoded)+"; payload-hex="+barcodeHex(bytes));
+   std::string payloadHash;
+   if(bytes.size()<=maxBarcodeHashBytes)payloadHash=sha256(bytes);
    bool truncated=false;auto preview=safeBarcodePreview(barcode.text(ZXing::TextMode::Escaped),truncated);
-   result.evidence.push_back("symbol="+std::to_string(decoded)+"; escaped-payload-preview="+preview+(truncated?" [truncated]":""));
-   scan.notes.push_back("ZXing QR/barcode payload (unverified) ["+format+"]: "+preview+(truncated?" …":""));
+   scan.payloads.push_back({pageIndex,format,static_cast<std::uint64_t>(bytes.size()),std::move(payloadHash),preview,truncated});
+   scan.notes.push_back("ZXing QR/barcode symbol decoded ["+format+"]; payload text is available only by explicit report opt-in.");
   }
   result.evidence.push_back("decoded-symbols="+std::to_string(decoded));
   if(barcodes.size()>=pageCap)result.limitations.push_back("Per-page symbol limit may have truncated further detections.");
@@ -409,6 +405,7 @@ void page(Document& d,const cv::Mat& bgr,bool jpeg,tesseract::TessBaseAPI* ocr,c
  auto barcodeScan=scanBarcodes(bgr,pageIndex,documentSymbolCount,control);
  p.regions.insert(p.regions.end(),barcodeScan.regions.begin(),barcodeScan.regions.end());
  p.notes.insert(p.notes.end(),barcodeScan.notes.begin(),barcodeScan.notes.end());
+ d.barcode_payloads.insert(d.barcode_payloads.end(),std::make_move_iterator(barcodeScan.payloads.begin()),std::make_move_iterator(barcodeScan.payloads.end()));
  d.engine_results.push_back(std::move(barcodeScan.result));
  if(net){
   // Optional externally validated patch classifier: RGB float [0,1], NCHW 1x3x128x128,
@@ -494,7 +491,7 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
  }else throw std::runtime_error("Unsupported input format (use PDF, JPEG, PNG or TIFF)");
  control.checkpoint();return d;
 }
-std::string report(const Document& d){
+std::string report(const Document& d,bool includeSensitiveBarcodePayload){
  std::ostringstream s;
  s<<"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'>"
     "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\">"
@@ -559,9 +556,30 @@ std::string report(const Document& d){
    s<<"</section>";
   }
  }
+ if(!d.barcode_payloads.empty()){
+  s<<"<section class='card'><h2>دادهٔ QR/بارکد (پیش‌نمایش و هش)</h2>";
+  if(!includeSensitiveBarcodePayload){
+   s<<"<p class='notice'>برای حفظ حریم خصوصی، پیش‌نمایش متن و هش payload در این گزارش درج نشده است. هنگام ذخیرهٔ گزارش می‌توان نمایش آن‌ها را صریحاً فعال کرد.</p>";
+  }else{
+   s<<"<p class='notice'>این گزارش شامل پیش‌نمایش متن و هش کدهاست و ممکن است اطلاعات حساس داشته باشد. متن هر کد حداکثر تا ۲۰۴۸ بایت نمایش داده می‌شود.</p>";
+   for(std::size_t i=0;i<d.barcode_payloads.size();++i){
+    const auto& payload=d.barcode_payloads[i];
+    s<<"<article><h3>کد "<<i+1<<" · صفحهٔ ";
+    if(payload.page_index<d.pages.size())s<<payload.page_index+1;else s<<"نامشخص";
+    s<<"</h3><p>قالب: <bdi dir='ltr'>"<<escape(payload.format)<<"</bdi> · اندازهٔ payload: <bdi dir='ltr'>"<<payload.byte_count<<"</bdi> بایت</p>";
+    if(!payload.sha256.empty())s<<"<p>هش SHA-256 payload:</p><code class='raw'>"<<escape(payload.sha256)<<"</code>";
+    else s<<"<p class='muted'>هش payload به‌دلیل عبور از سقف محاسبه ثبت نشده است.</p>";
+    if(payload.preview.empty())s<<"<p class='muted'>متن قابل‌نمایشی از این کد استخراج نشد.</p>";
+    else s<<"<pre dir='auto'>"<<escape(payload.preview)<<"</pre>";
+    if(payload.truncated)s<<"<p class='muted'>پیش‌نمایش برای محدودکردن حجم بریده شده است.</p>";
+    s<<"</article>";
+   }
+  }
+  s<<"</section>";
+ }
  for(size_t i=0;i<d.pages.size();++i){
   const auto& p=d.pages[i];
-   const bool barcodeDecoded=std::any_of(p.notes.begin(),p.notes.end(),[](const auto& note){return note.rfind("ZXing QR/barcode payload (unverified)",0)==0;});
+   const bool barcodeDecoded=std::any_of(p.notes.begin(),p.notes.end(),[](const auto& note){return note.rfind("ZXing QR/barcode symbol decoded",0)==0;});
   s<<"<section class='card'><h2>صفحهٔ "<<i+1<<"</h2><p>ابعاد: <bdi dir='ltr'>"<<p.width<<" × "<<p.height
    <<" px</bdi> · وضعیت: "<<(p.evaluable?"مقایسهٔ ناحیه‌ای انجام شد":barcodeDecoded?"کد QR/بارکد رمزگشایی شد؛ مقایسهٔ پیکسلی کافی نبود":"دادهٔ کافی برای مقایسهٔ ناحیه‌ای نبود")
    <<" · تعداد نشانگرها: "<<p.regions.size()<<"</p>";

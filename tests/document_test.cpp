@@ -49,16 +49,26 @@ int main(){
  auto qrDocument=sy::inspect(qrPath);
  const auto qrEngine=std::find_if(qrDocument.engine_results.begin(),qrDocument.engine_results.end(),[](const auto& result){return result.id=="zxing-barcode-reader";});
  CHECK(qrEngine!=qrDocument.engine_results.end()&&qrEngine->status==sy::EngineStatus::analyzed&&qrEngine->page_index==0&&!qrEngine->raw_signal&&qrEngine->signal_description.empty());
- CHECK(std::any_of(qrEngine->evidence.begin(),qrEngine->evidence.end(),[](const auto& item){return item.find("payload-sha256=")!=std::string::npos;}));
+ CHECK(std::none_of(qrEngine->evidence.begin(),qrEngine->evidence.end(),[](const auto& item){return item.find("payload-sha256=")!=std::string::npos;}));
  const auto qrRegion=std::find_if(qrDocument.pages[0].regions.begin(),qrDocument.pages[0].regions.end(),[](const auto& region){return region.engine=="zxing-barcode";});
  CHECK(qrRegion!=qrDocument.pages[0].regions.end()&&qrRegion->signal==0.0&&qrRegion->x>=qrLeft&&qrRegion->x<qrLeft+qrColor.cols);
- CHECK(std::any_of(qrDocument.pages[0].notes.begin(),qrDocument.pages[0].notes.end(),[](const auto& note){return note.find("ZXing QR/barcode payload (unverified) [")!=std::string::npos&&note.find("https://example.test/")!=std::string::npos;}));
+ CHECK(qrDocument.barcode_payloads.size()==1&&qrDocument.barcode_payloads[0].format=="QR_CODE");
+ CHECK(qrDocument.barcode_payloads[0].preview.find("https://example.test/")!=std::string::npos);
+ CHECK(std::none_of(qrDocument.pages[0].notes.begin(),qrDocument.pages[0].notes.end(),[](const auto& note){return note.find("https://example.test/")!=std::string::npos;}));
  const auto qrHtml=sy::report(qrDocument);
- CHECK(qrHtml.find("<script>alert(1)</script>")==std::string::npos&&qrHtml.find("&lt;script&gt;")!=std::string::npos);
- CHECK(qrHtml.find("کد QR یا بارکد رمزگشایی‌شده")!=std::string::npos&&qrHtml.find("امتیاز دستکاری محاسبه نمی‌شود")!=std::string::npos);
+ CHECK(qrHtml.find("https://example.test/")==std::string::npos&&qrHtml.find("<script>alert(1)</script>")==std::string::npos);
+ CHECK(qrHtml.find("پیش‌نمایش متن و هش payload در این گزارش درج نشده")!=std::string::npos);
+ CHECK(qrHtml.find(qrDocument.barcode_payloads[0].sha256)==std::string::npos);
+ const auto qrHtmlIncluded=sy::report(qrDocument,true);
+ CHECK(qrHtmlIncluded.find("https://example.test/")!=std::string::npos);
+ CHECK(qrHtmlIncluded.find(qrDocument.barcode_payloads[0].sha256)!=std::string::npos);
+ CHECK(qrHtmlIncluded.find("<script>alert(1)</script>")==std::string::npos&&qrHtmlIncluded.find("&lt;script&gt;")!=std::string::npos);
+ CHECK(qrHtmlIncluded.find("ممکن است اطلاعات حساس داشته باشد")!=std::string::npos);
+ CHECK(qrHtmlIncluded.find("کد QR/بارکد رمزگشایی شد")!=std::string::npos&&qrHtmlIncluded.find("امتیاز دستکاری محاسبه نمی‌شود")!=std::string::npos);
 #ifdef _WIN32
  auto isolatedQr=sy::inspectIsolated(qrPath);CHECK(isolatedQr.hash==qrDocument.hash&&isolatedQr.pages[0].regions.size()==qrDocument.pages[0].regions.size());
  CHECK(isolatedQr.engine_results.size()==1&&isolatedQr.engine_results[0].evidence==qrEngine->evidence);
+ CHECK(isolatedQr.barcode_payloads.size()==qrDocument.barcode_payloads.size()&&isolatedQr.barcode_payloads[0].preview==qrDocument.barcode_payloads[0].preview);
 #endif
  // Exercise filesystem Unicode paths without relying on OpenCV narrow filename APIs.
  auto unicode=base/fs::path(u8"سند فارسی");

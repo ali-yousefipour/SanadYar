@@ -20,7 +20,9 @@ cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-این مسیر آزمون هسته و پروتکل worker نسخهٔ ۲ و رکوردهای `EngineResult` را اجرا می‌کند، اما parser JPEG در `document_integration`، پردازش PDF ویندوز، MSVC، رابط بومی یا worker واقعی Windows را نمی‌سازد.
+این مسیر آزمون هسته و پروتکل worker سند نسخهٔ ۳ و رکوردهای `EngineResult` را اجرا می‌کند، اما parser JPEG در `document_integration`، پردازش PDF ویندوز، MSVC، رابط بومی یا worker واقعی Windows را نمی‌سازد.
+
+برای CLI، محتوای QR/بارکد پیش‌فرض حذف است. در صورت نیاز و با توجه به احتمال دادهٔ حساس، از `SanadYar-cli.exe input.pdf report.html [tessdata-dir] [model.onnx] --include-sensitive-barcode-data` استفاده کنید.
 
 ## Portable و انتشار
 
