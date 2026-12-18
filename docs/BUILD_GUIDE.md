@@ -2,7 +2,7 @@
 
 ## Windows x64
 
-نیازمندی‌ها: Windows 10/11، Visual Studio 2022 Desktop C++، Windows SDK، CMake 3.24+ و vcpkg. وابستگی‌های manifest از `vcpkg.json` نصب می‌شوند؛ OpenCV `features2d` و `calib3d` برای Copy-Move SIFT/RANSAC لازم‌اند.
+نیازمندی‌ها: Windows 10/11، Visual Studio 2022 Desktop C++، Windows SDK، CMake 3.24+ و vcpkg. وابستگی‌های manifest از `vcpkg.json` نصب می‌شوند؛ OpenCV `features2d` و `calib3d` برای Copy-Move SIFT/RANSAC و libjpeg-turbo برای دسترسی مستقیم به ضرایب JPEG لازم‌اند.
 
 ```powershell
 cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows

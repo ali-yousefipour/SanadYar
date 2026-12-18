@@ -1,5 +1,6 @@
 #include "document.hpp"
 #include "copy_move.hpp"
+#include "jpeg_dct.hpp"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -346,7 +347,7 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
   d.format=jpeg?"JPEG":png?"PNG":"TIFF";if(tiff)d.notes.push_back("Only first TIFF page analyzed.");
   // OpenCV extracts raster, not EXIF. Do not treat absence of metadata as clean.
   d.notes.push_back("Image metadata is not authenticated or fully parsed; JPEG reports only selected EXIF fields. Alpha and high bit depth are converted to 8-bit RGB.");
-  if(jpeg){EngineResult quantization,exif;probe(bytes,&d.notes,&quantization,&exif);d.engine_results.push_back(std::move(quantization));d.engine_results.push_back(std::move(exif));}
+  if(jpeg){EngineResult quantization,exif;probe(bytes,&d.notes,&quantization,&exif);d.engine_results.push_back(std::move(quantization));d.engine_results.push_back(std::move(exif));d.engine_results.push_back(inspectJpegDctPeriodicity(bytes));}
   else probe(bytes,&d.notes);
   control.notify(0,1);page(d,decode(bytes),jpeg,ocr.get(),net.get(),budget,AnalysisBudget::previewEdge(1),control);control.notify(1,1);
  }else throw std::runtime_error("Unsupported input format (use PDF, JPEG, PNG or TIFF)");

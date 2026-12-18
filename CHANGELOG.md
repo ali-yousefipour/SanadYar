@@ -1,5 +1,10 @@
 # Change log
 
+## Unreleased — experimental JPEG DCT statistic
+
+- Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.
+- Added synthetic histogram controls and JPEG coefficient-reader fixtures, including an oversized-dimension guard before coefficient arrays are read.
+
 ## Stage 03 Preview — EXIF byte provenance
 
 - Added zero-based source byte offsets for selected EXIF entries and their values, resolved against the original JPEG bytes and recorded alongside the input SHA-256.
