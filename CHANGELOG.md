@@ -5,7 +5,9 @@
 - Reworked the native Win32 window into a right-to-left review workspace with a document preview, page selector, technical-finding list, Persian per-finding explanation/limitation, and a distinct selected-region outline.
 - Added per-monitor DPI handling, `Ctrl+O`/`Ctrl+S`/`Esc` shortcuts, Persian progress and error text, and a one-page preview buffer to avoid rebuilding the display bitmap on every repaint.
 - Reworked HTML reports to explain each image region in Persian while keeping stable engine IDs, raw values, settings, and evidence available for technical review.
-- Added Persian presentation checks and a packaged CLI report assertion. A local MSVC `/W4` compile of the GUI and the presentation test passed; full CTest and packaged Windows verification are pending CI.
+- Added Persian presentation checks and a packaged CLI report assertion. Run #69 passed the Core (4/4) and Windows (7/7) CTest suites, Release build, packaged CLI/OCR checks, and native-window lifecycle check on the initial PR head.
+- A local screenshot exposed truncated toolbar/overlay labels at the default window size; the current follow-up widens those controls. Current-head CI and a successful interactive synthetic-image/report-save pass remain pending.
+- Pinned checkout v7.0.1, cache v6.1.0, upload-artifact v7.0.2, and download-artifact v8.0.2 to their full commit SHAs; each selected release declares the Node.js 24 runtime.
 - This change does not alter detector algorithms or establish improved field accuracy. The native UI still lacks zoom/pan, side-by-side comparison, and independent Narrator/high-contrast verification.
 
 ## Stage 03 Preview — experimental JPEG DCT periodicity (2026-12-18)

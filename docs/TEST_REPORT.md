@@ -1,5 +1,13 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
+## Stage 08 — PR #14، رابط فارسی و CI ویندوز
+
+- Run [#69](https://github.com/ali-yousefipour/SanadYar/actions/runs/50264495599) روی head اولیهٔ PR، commit `8ae46c09b2c622c854a37d453942f77b67f8a9f5`، موفق بود. Core CTest برابر ۴/۴ و Windows CTest برابر ۷/۷ (`forensic_core`, `persian_finding_explanations`, `analysis_control`, `worker_protocol`, `document_integration`, `copy_move_sift_synthetic`, `jpeg_dct_histogram_synthetic`)؛ Windows Release نیز build شد.
+- smoke بستهٔ Portable شامل CLI/OCR انگلیسی، OCR فارسی در مسیر Unicode، SHA ورودی، provenance EXIF، lifecycle پنجرهٔ بومی و assert گزارش فارسی (`شرح فارسی`) بود. این‌ها کنترل مهندسی/بسته‌بندی‌اند، نه ارزیابی دقت میدانی.
+- artifact با ID `17213155039`، digest بیرونی `sha256:023772c04f11001ca7da230399beac930b087f34cf8e26c1db703e94a340c210` و فایل Portable داخلی با اندازهٔ `23,839,101` بایت دریافت شد. هش داخلی `d26475e8d28229ad16029b95c9c1a4ae61905e4c92207420c3e49164f152ce39` با `SHA256SUMS.txt` برابر بود. محتوای فایل اجرایی، CLI، worker، DLLها، tessdata و مجوزها وجود داشت.
+- اجرای برنامه روی تصویر مصنوعی کامل نشد؛ پنجره به یک فایل محلی موجود رسید و رابط بدون ذخیرهٔ گزارش بسته شد. هیچ گزارش یا fixture واقعی به مخزن اضافه نشد. screenshot پنجرهٔ خالی، بریده‌شدن متن چند کنترل را نشان داد و عرض کنترل‌ها اصلاح شده است.
+- تغییر follow-up عرض کنترل‌های GUI و ارتقای actionها به نسخه‌های Node 24 است؛ نتیجهٔ CI روی head جدید هنوز در این گزارش ثبت نشده است. آزمون تعاملی فایل/گزارش، Narrator/high-contrast، نصب پاک Windows 10/11، stress سقف منابع، fuzz کامل، sanitizer کل برنامه، SBOM و دقت میدانی همچنان معیارهای باز هستند.
+
 ## Stage 01 — main و Preview پیشین
 
 - PR #1 و PR #2 ادغام شده‌اند. main روی `2131405691ab607ae2dcf92de74adbb95d3fb4c4` است.

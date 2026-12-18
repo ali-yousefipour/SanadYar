@@ -1,14 +1,14 @@
 # وضعیت فعلی — 2026-12-18
 
-- Stage 01 روی main و Preview منتشر شده؛ commit و tag دقیق در `PROJECT_STATUS.md` و hash asset در `TEST_REPORT.md` ثبت شده‌اند.
-- PR #5 تجمیعی Stage 02 با commit `16e5f95bd03b0f34a12e1962baba05ec961de4cd` در main ادغام شده است. Run #40 روی head نهایی PR `db8af0467e2d8d2fa1f97268d7f715b5785339e4` و artifact آن موفق و checksum-verified شد.
-- Run #41 روی main موفق شد و Preview مرحلهٔ دوم `v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd` منتشر شد. Asset دانلود و SHA-256 آن با manifest تطبیق داده شد؛ جزئیات در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
-- موارد باقی‌مانده پیش از stable: ارزیابی میدانی مستقل، بازبینی تعاملی/بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM.
-- worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
+- PRهای #7، #8، #10 و #12 در main ادغام شده‌اند و Previewهایشان منتشر شده است؛ جزئیات زنده و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
+- PR #14 (`codex/persian-gui-professional-20261218`) میز مرور Win32 فارسی و گزارش HTML فارسی را اضافه کرده؛ الگوریتم‌های detector تغییر نکرده‌اند. Run #69 روی head اولیه موفق شد: Core 4/4، Windows 7/7، build Release و packaged CLI/OCR.
+- بررسی artifact و پنجرهٔ native نشان داد برخی متن‌های toolbar کوتاه می‌شدند. عرض دکمه و overlay زیاد شده و GitHub Actions به نسخه‌های Node 24 با SHA کامل pin شده است؛ CI نهایی روی head تازه لازم است. اجرای تعاملی انتخاب تصویر synthetic و ذخیرهٔ گزارش هنوز کامل نیست.
+- پژوهش benchmark و روش‌های مشابه در `RESEARCH_NOTES.md` ثبت شده؛ fixture synthetic و CI افزایش دقت میدانی را اثبات نمی‌کنند.
+- موارد باز پیش از stable: آزمون تعاملی موفق روی fixture synthetic، ارزیابی میدانی مستقل و مجاز، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM. Worker sandbox دسترسی فایل/شبکه نیست.
 
 ## کار در حال ادامه
 
-PR #8، #10 و Previewهای متناظر در main تأیید شده‌اند؛ سوابق CI و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` ثبت شده‌اند. PR #12 روی شاخهٔ `codex/jpeg-dct-periodicity-20261218` موتور آزمایشی global DCT histogram، وابستگی libjpeg-turbo و آزمون‌های synthetic/bounds را دارد. Run #60 روی قابلیت موفق شد؛ head مستندات بعد از ثبت این نتیجه باید دوباره CI شود. سپس PR را merge کن، Preview منتشرشده را با SHA/manifest تطبیق بده و CLI آن را روی fixture مصنوعی در مسیر Unicode اجرا کن. این قابلیت آستانهٔ classifier یا ارزیابی میدانی ندارد. Stable همچنان به GUI تعاملی، Windows 10/11 پاک، stress/fuzz و ارزیابی مستقل نیاز دارد.
+ابعاد GUI و pinهای CI را بررسی و commit/push کن، سپس CI دقیق head را تا موفقیت پیگیری کن. PR #14 را پس از بازبینی کنترل‌ها ادغام و Preview Portable Windows x64 را منتشر کن؛ SHA asset را با GitHub و `SHA256SUMS.txt` تطبیق بده. برای stable هیچ ادعایی نکن تا آزمون‌های مستقل، ارزیابی میدانی و پاک Windows 10/11 تکمیل شوند.
 
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.

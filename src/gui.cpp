@@ -172,13 +172,14 @@ void layout(HWND window) {
     RECT rc{};
     GetClientRect(window, &rc);
     const int width = rc.right, height = rc.bottom;
-    const int margin = scale(18), buttonWidth = scale(142), buttonHeight = scale(38);
-    MoveWindow(openBtn, margin, scale(16), buttonWidth, buttonHeight, TRUE);
-    MoveWindow(saveBtn, margin + buttonWidth + scale(10), scale(16), buttonWidth, buttonHeight, TRUE);
+    const int margin = scale(18), openButtonWidth = scale(188), saveButtonWidth = scale(176);
+    const int buttonHeight = scale(38);
+    MoveWindow(openBtn, margin, scale(16), openButtonWidth, buttonHeight, TRUE);
+    MoveWindow(saveBtn, margin + openButtonWidth + scale(10), scale(16), saveButtonWidth, buttonHeight, TRUE);
     MoveWindow(headerTitle, width - scale(402), scale(10), scale(384), scale(36), TRUE);
     MoveWindow(headerSubtitle, width - scale(610), scale(45), scale(592), scale(25), TRUE);
     MoveWindow(combo, width - margin - scale(135), scale(70), scale(135), scale(27), TRUE);
-    MoveWindow(overlay, width - margin - scale(135) - scale(212) - scale(14), scale(67), scale(212), scale(34), TRUE);
+    MoveWindow(overlay, width - margin - scale(135) - scale(252) - scale(14), scale(68), scale(252), scale(34), TRUE);
 
     const auto panel = inspectorRect(window);
     const auto canvas = canvasRect(window);
