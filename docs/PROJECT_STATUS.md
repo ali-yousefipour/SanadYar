@@ -23,10 +23,19 @@
 
 Preview مرحلهٔ دوم منتشر و checksum آن تأیید شده است. Stable مجاز نیست تا ارزیابی میدانی مستقل، GUI تعاملی، نصب پاک Windows 10/11 و stress سقف‌های worker انجام شوند.
 
-## Stage 03 — PR #7، آزمون‌شده روی commit قابلیت
+## Stage 03 — DQT، EngineResult و Preview
 
 - PR [#7](https://github.com/ali-yousefipour/SanadYar/pull/7)، شاخهٔ `codex/jpeg-quantization-metadata-20261218`، موتور توصیفی DQT از بایت JPEG اصلی، خروجی `EngineResult` و worker protocol v2 را اضافه می‌کند.
-- [Run #44](https://github.com/ali-yousefipour/SanadYar/actions/runs/50190694823) روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` موفق شد: Core برابر ۳/۳ و Windows Release/CTest برابر ۵/۵؛ اجرای CLI بسته، OCR فارسی/انگلیسی و lifecycle پنجره نیز موفق بودند.
+- [Run #44](https://github.com/ali-yousefipour/SanadYar/actions/runs/50190694823) روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` و [Run #45](https://github.com/ali-yousefipour/SanadYar/actions/runs/50191991556) روی head نهایی `412f6d6bd079de10509a4baced83e3ee9f8f5e01` موفق شدند: Core برابر ۳/۳ و Windows Release/CTest برابر ۵/۵؛ CLI/OCR بسته، OCR فارسی در مسیر Unicode و lifecycle پنجره نیز موفق بودند.
 - artifact همان run با digest بیرونی `7da475ea3d10f649e6df8c90f8cb6df2fc4e87d2255d83bbc6429e0e996332bc` دریافت شد. ZIP داخلی 23,791,497 بایت و SHA-256 برابر `e22ba7cfca05b8dedcd91d13f087a1006cd347c7e42e1451cdf26226cb941740` است؛ با `SHA256SUMS.txt` تطبیق داده شد. محتوای README، GUI/CLI/worker، OCR فارسی/انگلیسی و مجوزها بررسی شد.
-- `cmake` در PATH این workstation نیست؛ آزمون‌ها از CI اجرا شدند. PR پس از به‌روزرسانی مستندات باید روی head نهایی دوباره CI بگیرد؛ سپس merge و انتشار Preview روی main بررسی می‌شود.
+- PR #7 در merge commit `b4a411e2de4531470480735fb642958791ca7001` ادغام شد. [Run #46](https://github.com/ali-yousefipour/SanadYar/actions/runs/50192558266) روی main موفق شد و release job را هم گذراند.
+- Preview [`v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.b4a411e2de4531470480735fb642958791ca7001) به همان SHA اشاره می‌کند. ZIP برابر 23,791,413 بایت است؛ digest منتشرشده و مقدار manifest برابر `bde9f1f768cc2e0a4f2be6f6bf44a30b131851aee7140e29121fa5e776bab7b0` است. ZIP و manifest دانلود و تطبیق داده شده‌اند.
+- در CLI بستهٔ منتشرشده، یک JPEG مصنوعی در مسیر فارسی پردازش شد؛ گزارش DQT را نشان داد و SHA آن با بایت ورودی fixture برابر بود. این فقط آزمون مهندسی synthetic است.
+- `cmake` در PATH این workstation نیست؛ آزمون‌ها از CI اجرا شدند.
 - این موتور double-JPEG، منشأ دوربین یا جعل را تعیین نمی‌کند؛ بازتعریف جدول بعد از اولین SOS در streamهای progressive پوشش داده نشده است.
+
+## Stage 03 ادامه — EXIF ساختاری محدود
+
+- شاخهٔ `codex/jpeg-exif-metadata-20261218`، parser محدود APP1 EXIF را برای Make، Model، Software، تاریخ‌ها، ابعاد و Orientation اضافه می‌کند؛ مختصات GPS، MakerNotes، XMP/IPTC و thumbnail استخراج نمی‌شوند.
+- fixture مصنوعی هر دو byte order، تگ‌های پایه، اختلاف timestamp، presence pointer GPS بدون خروج مختصات و offset خراب را بررسی می‌کند. round-trip worker نیز روی Windows CTest قرار دارد.
+- این تغییر هنوز نیازمند CI روی head نهایی PR و بررسی بستهٔ Preview بعد از ادغام است؛ fixture synthetic ارزیابی میدانی یا اثبات اصالت نیست.

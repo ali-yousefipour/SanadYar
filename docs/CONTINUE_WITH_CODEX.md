@@ -8,7 +8,7 @@
 
 ## کار در حال ادامه
 
-در PR #7 روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` استخراج توصیفی DQT و خروجی EngineResult اضافه شد؛ Run #44، Core ۳/۳ و Windows ۵/۵ را گذراند. artifact و SHA داخلی/خارجی هم بررسی شدند. `cmake` محلی موجود نیست. اکنون مستندات run #44 را ثبت می‌کنند؛ head جدید PR باید CI بگیرد، سپس PR پس از کنترل‌ها ادغام و Preview main بررسی شود. Double-JPEG و انتساب منشأ پیاده‌سازی نشده‌اند.
+PR #7 با commit `b4a411e2de4531470480735fb642958791ca7001` ادغام شد؛ Run #46، Core ۳/۳ و Windows ۵/۵، OCR بسته، مسیر فارسی و GUI lifecycle را گذراند و Preview همان commit منتشر شد. ZIP برابر 23,791,413 bytes با SHA-256 `bde9f1f768cc2e0a4f2be6f6bf44a30b131851aee7140e29121fa5e776bab7b0` دانلود و با manifest تطبیق داده شد. `cmake` محلی موجود نیست. شاخهٔ `codex/jpeg-exif-metadata-20261218`، EXIF پایه را از TIFF IFD0 و Exif sub-IFD به‌صورت bounded می‌خواند و GPS را فقط در حد presence pointer گزارش می‌کند. fixture‌های هر دو endian، malformed offset و GPS omission باید در CI head نهایی تأیید شوند؛ سپس merge و Preview بعدی بررسی شود. Double-JPEG، XMP/IPTC، thumbnail و انتساب منشأ هنوز پیاده‌سازی نشده‌اند.
 
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
