@@ -102,7 +102,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !(Test-Path packaged-test.html)) { throw 'Packaged CLI failed' }
           if (Select-String -Quiet -Path packaged-test.html -Pattern 'OCR unavailable') { throw 'OCR failed to initialize' }
           $html = Get-Content packaged-test.html -Raw -Encoding UTF8
-          $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          $ocrText = [regex]::Match($html, "<pre[^>]*dir='auto'[^>]*>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
           $normalizedOcr = if ($ocrText.Success) { [regex]::Replace($ocrText.Groups[1].Value, '[^A-Za-z0-9]', '').ToUpperInvariant() } else { '' }
           Write-Host "English OCR normalized text: [$normalizedOcr]"
           if ($normalizedOcr -notmatch 'TEST') { throw "English OCR text missing from actual OCR section (normalized: [$normalizedOcr])" }
@@ -133,7 +133,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $report)) { throw 'Extracted Unicode portable CLI failed' }
           $html = Get-Content $report -Raw -Encoding UTF8
           if (!$html.Contains('گزارش بررسی فنی سند') -or !$html.Contains('شرح فارسی')) { throw 'Packaged report is missing Persian forensic explanations' }
-          $ocrText = [regex]::Match($html, "<pre dir='auto'>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+          $ocrText = [regex]::Match($html, "<pre[^>]*dir='auto'[^>]*>(.*?)</pre>", [System.Text.RegularExpressions.RegexOptions]::Singleline)
           if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch '[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]{2,}') { throw 'Persian OCR text missing from actual OCR section' }
           $inputHash = (Get-FileHash $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
           if (!$html.Contains($inputHash)) { throw 'Report input SHA-256 mismatch' }

@@ -365,8 +365,8 @@ std::string report(const Document& d){
     ".notice{border-right:4px solid #2563eb;background:#eef4ff;padding:12px 16px}"
     "h1,h2,h3{line-height:1.4}h1{font-size:28px}h2{font-size:21px;margin-top:30px}h3{font-size:17px}"
     "table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #dce2ea;padding:9px;vertical-align:top;text-align:right}th{background:#edf2f7}"
-    ".raw,code,pre{font-family:Consolas,'Courier New',monospace;direction:ltr;text-align:left;overflow-wrap:anywhere}"
-    ".raw{white-space:pre-wrap;background:#f6f8fb;padding:8px;border-radius:5px}small{color:#4b5b6d}details{margin-top:12px}summary{cursor:pointer;color:#34465b}"
+    ".raw,code{font-family:Consolas,'Courier New',monospace;direction:ltr;text-align:left;overflow-wrap:anywhere}"
+    ".raw{white-space:pre-wrap;background:#f6f8fb;padding:8px;border-radius:5px}pre{white-space:pre-wrap}.ocr{direction:rtl;text-align:right;unicode-bidi:plaintext}small{color:#4b5b6d}details{margin-top:12px}summary{cursor:pointer;color:#34465b}"
     ".caution{color:#39495b;background:#f5f7fa;padding:10px 12px;border-radius:5px}.muted{color:#4b5b6d}"
     "</style><main><h1>گزارش بررسی فنی سند</h1>"
     "<p class='notice'>این گزارش فقط نشانگرهای فنی و محدودیت آن‌ها را ثبت می‌کند. خروجی به‌تنهایی اصالت یا جعل را اثبات نمی‌کند و مقدار سیگنال‌ها احتمال نیست.</p>"
@@ -436,7 +436,7 @@ std::string report(const Document& d){
     <<"</bdi><br><small>عدد خام و بی‌واحد؛ احتمال کالیبره‌شده نیست.</small></td></tr>";
   }
   s<<"</tbody></table>";
-  if(i<d.ocr.size()&&!d.ocr[i].empty())s<<"<h3>متن استخراج‌شدهٔ OCR (نیازمند بازبینی)</h3><pre class='raw' dir='auto'>"<<escape(d.ocr[i])<<"</pre>";
+  if(i<d.ocr.size()&&!d.ocr[i].empty())s<<"<h3>متن استخراج‌شدهٔ OCR (نیازمند بازبینی)</h3><pre class='ocr' dir='auto'>"<<escape(d.ocr[i])<<"</pre>";
   s<<"</section>";
  }
  return s.str()+"</main></html>";
