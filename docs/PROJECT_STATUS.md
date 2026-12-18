@@ -23,10 +23,10 @@
 
 Preview مرحلهٔ دوم منتشر و checksum آن تأیید شده است. Stable مجاز نیست تا ارزیابی میدانی مستقل، GUI تعاملی، نصب پاک Windows 10/11 و stress سقف‌های worker انجام شوند.
 
-## Stage 03 — توسعهٔ جاری، هنوز اعتبارسنجی نشده
+## Stage 03 — PR #7، آزمون‌شده روی commit قابلیت
 
-- شاخهٔ `codex/jpeg-quantization-metadata-20261218` یک موتور توصیفی برای استخراج DQT از بایت JPEG اصلی، ثبت component selector و نمایش شواهد/تنظیمات/محدودیت/زمان به گزارش اضافه می‌کند.
-- قالب `EngineResult` و نسخهٔ ۲ پیام نتیجهٔ worker نیز اضافه شده‌اند تا همین metadata با سقف اندازه و اعتبارسنجی parent منتقل شود.
-- آزمون fixture JPEG مقدارهای خوانده‌شده را با بایت‌های marker مقایسه می‌کند و مقدار quantization صفر را رد می‌کند؛ آزمون worker فیلدهای جدید را round-trip می‌کند.
-- در این workstation فرمان `cmake` موجود نیست. Windows integration و CTest برای این شاخه هنوز در CI اجرا نشده‌اند؛ تا موفقیت run دقیق head ادغام/انتشار انجام نمی‌شود.
+- PR [#7](https://github.com/ali-yousefipour/SanadYar/pull/7)، شاخهٔ `codex/jpeg-quantization-metadata-20261218`، موتور توصیفی DQT از بایت JPEG اصلی، خروجی `EngineResult` و worker protocol v2 را اضافه می‌کند.
+- [Run #44](https://github.com/ali-yousefipour/SanadYar/actions/runs/50190694823) روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` موفق شد: Core برابر ۳/۳ و Windows Release/CTest برابر ۵/۵؛ اجرای CLI بسته، OCR فارسی/انگلیسی و lifecycle پنجره نیز موفق بودند.
+- artifact همان run با digest بیرونی `7da475ea3d10f649e6df8c90f8cb6df2fc4e87d2255d83bbc6429e0e996332bc` دریافت شد. ZIP داخلی 23,791,497 بایت و SHA-256 برابر `e22ba7cfca05b8dedcd91d13f087a1006cd347c7e42e1451cdf26226cb941740` است؛ با `SHA256SUMS.txt` تطبیق داده شد. محتوای README، GUI/CLI/worker، OCR فارسی/انگلیسی و مجوزها بررسی شد.
+- `cmake` در PATH این workstation نیست؛ آزمون‌ها از CI اجرا شدند. PR پس از به‌روزرسانی مستندات باید روی head نهایی دوباره CI بگیرد؛ سپس merge و انتشار Preview روی main بررسی می‌شود.
 - این موتور double-JPEG، منشأ دوربین یا جعل را تعیین نمی‌کند؛ بازتعریف جدول بعد از اولین SOS در streamهای progressive پوشش داده نشده است.

@@ -8,7 +8,7 @@
 
 ## کار در حال ادامه
 
-روی شاخهٔ `codex/jpeg-quantization-metadata-20261218` خروجی ساختاری `EngineResult` و موتور توصیفی استخراج جدول DQT افزوده شده است. آزمون parser/پروتکل اضافه شده، ولی CMake محلی موجود نیست؛ پیش از ادغام، Windows CI باید روی head دقیق اجرا و هر شکست اصلاح شود. پس از CI موفق، مستندات را با run/merge/Preview واقعی تکمیل و artifact را با SHA256SUMS بررسی کنید. Double-JPEG و انتساب منشأ در این تغییر پیاده‌سازی نشده‌اند.
+در PR #7 روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` استخراج توصیفی DQT و خروجی EngineResult اضافه شد؛ Run #44، Core ۳/۳ و Windows ۵/۵ را گذراند. artifact و SHA داخلی/خارجی هم بررسی شدند. `cmake` محلی موجود نیست. اکنون مستندات run #44 را ثبت می‌کنند؛ head جدید PR باید CI بگیرد، سپس PR پس از کنترل‌ها ادغام و Preview main بررسی شود. Double-JPEG و انتساب منشأ پیاده‌سازی نشده‌اند.
 
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.

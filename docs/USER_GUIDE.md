@@ -2,7 +2,7 @@
 
 ## وضعیت نسخه
 
-Preview فعلی [نسخهٔ Stage 02](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd) است؛ بستهٔ portable شامل worker جداگانه و OCR فارسی/انگلیسی است.
+بستهٔ portable را از [فهرست GitHub Releases](https://github.com/ali-yousefipour/SanadYar/releases) دریافت کنید. برنامه در وضعیت Preview است و نسخهٔ stable اعلام نشده است.
 
 ## تحلیل سند
 
