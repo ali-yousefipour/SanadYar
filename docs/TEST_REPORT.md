@@ -54,8 +54,9 @@
 - PR #10 با squash در `e4ff506023b4d50a45b10f8bc9565154ccaad177` ادغام شد؛ main [Run #55](https://github.com/ali-yousefipour/SanadYar/actions/runs/50206409767) Core/Windows/Release را گذراند. Preview [`v0.1.0-preview.e4ff506023b4d50a45b10f8bc9565154ccaad177`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.e4ff506023b4d50a45b10f8bc9565154ccaad177) ZIP برابر 23,799,030 بایت با SHA-256 `3e8af2668783cb2f21890d860d76d67fb3b6234f44f11e4755c346b40ef641e4` منتشر کرد؛ SHA فایل دانلودی، digest GitHub و `SHA256SUMS.txt` برابر بودند.
 - ZIP دانلود و استخراج شد؛ CLI خود release روی fixture مصنوعی در مسیر Unicode، `header-byte-offset=12`، `Make=Test` با offsetهای 22/50، `Orientation=6` با offsetهای 34/42، و SHA `451695b820d298fb34e8ddb93f38e979d49ff2bd46cb8b43c6c75fe6e4c42210` را مطابق fixture گزارش کرد. این شاهد package smoke است، نه ارزیابی میدانی.
 
-## Stage 03 ادامه — statistic خام ضرایب DCT (در انتظار CI)
+## Stage 03 ادامه — PR #12 و statistic خام ضرایب DCT
 
-- `jpeg_dct_histogram_synthetic` آزمون synthetic histogram نرم در برابر comb تناوبی و ورودی خالی را پوشش می‌دهد؛ این آزمون classifier یا نرخ کشف را نمی‌سنجد.
-- `document_integration` JPEGهای synthetic تک‌بار و دوباره‌فشرده را برای دسترسی به coefficient reader بررسی می‌کند؛ برای هیچ‌یک نتیجهٔ جعل/تعداد فشرده‌سازی ادعا نمی‌شود. آزمون ابعاد JPEG بزرگ نیز باید پیش از coefficient-array allocation رد شود.
-- Windows worker باید نتیجهٔ ساختاری موتور را با fixtureهای موجود round-trip کند. آزمون‌های این شاخه تا پیش از اجرای CI در این گزارش تأییدشده محسوب نمی‌شوند.
+- Run [#60](https://github.com/ali-yousefipour/SanadYar/actions/runs/50214170580) روی قابلیت `688b14afff50cf82bf2fb3d35f3df275c649c2fc` موفق شد: Core CTest برابر ۳/۳؛ Windows Release و CTest برابر ۶/۶ (`document_integration`, `jpeg_dct_histogram_synthetic` و سایر تست‌ها).
+- `jpeg_dct_histogram_synthetic` histogram نرم را در برابر comb تناوبی و ورودی خالی سنجید. `document_integration` JPEG مصنوعی تک‌بار/دوباره‌فشرده را فقط برای دسترسی به coefficient reader بررسی کرد و ورودی JPEG ناقص و raster بزرگ را پوشش داد؛ آزمون worker نیز result را round-trip کرد.
+- بسته‌بندی Portable، smoke CLI روی JPEG مصنوعی همراه شناسهٔ موتور و SHA ورودی، OCR انگلیسی `TEST`، OCR فارسی در مسیر Unicode، SHA ورودی و lifecycle پنجرهٔ بومی موفق شدند. artifact Actions با شناسهٔ 17191075044 و digest بیرونی `d959353f286a7fd6cd78bc6491e19ed5606ed71cd4149f31729aeac5026fc62c` ساخته شد؛ ZIP هنوز به‌صورت مستقل دانلود و اجرا نشده است.
+- این آزمون‌های synthetic/engineering دقت، نرخ کشف یا اعتبار میدانی را نمی‌سنجند. PR #12 و Preview پس از merge هنوز در انتظارند.

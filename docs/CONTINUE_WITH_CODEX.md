@@ -8,7 +8,7 @@
 
 ## کار در حال ادامه
 
-PR #8، #10 و Previewهای متناظر در main تأیید شده‌اند؛ سوابق CI و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` ثبت شده‌اند. شاخهٔ جاری `codex/jpeg-dct-periodicity-20261218` است: موتور آزمایشی global DCT histogram، وابستگی libjpeg-turbo، synthetic fixture و بُعدسنجی پیش از ساخت coefficient arrays. ابتدا diff و CTest/Windows CI را بازبینی کن؛ پس از موفقیت، PR/merge و Preview را ثبت و بستهٔ منتشرشده را با fixture synthetic بیازما. این قابلیت آستانهٔ classifier یا ارزیابی میدانی ندارد. Stable همچنان به GUI تعاملی، Windows 10/11 پاک، stress/fuzz و ارزیابی مستقل نیاز دارد.
+PR #8، #10 و Previewهای متناظر در main تأیید شده‌اند؛ سوابق CI و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` ثبت شده‌اند. PR #12 روی شاخهٔ `codex/jpeg-dct-periodicity-20261218` موتور آزمایشی global DCT histogram، وابستگی libjpeg-turbo و آزمون‌های synthetic/bounds را دارد. Run #60 روی قابلیت موفق شد؛ head مستندات بعد از ثبت این نتیجه باید دوباره CI شود. سپس PR را merge کن، Preview منتشرشده را با SHA/manifest تطبیق بده و CLI آن را روی fixture مصنوعی در مسیر Unicode اجرا کن. این قابلیت آستانهٔ classifier یا ارزیابی میدانی ندارد. Stable همچنان به GUI تعاملی، Windows 10/11 پاک، stress/fuzz و ارزیابی مستقل نیاز دارد.
 
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
