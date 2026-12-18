@@ -1,5 +1,13 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
+## Stage 09 — خوانش آفلاین QR و بارکد
+
+- [Run #94](https://github.com/ali-yousefipour/SanadYar/actions/runs/50320238133) روی commit قابلیت `746caba2d5a309ade82a2f5fbd5e9dabd87893b4` موفق شد: Core CTest برابر ۴/۴ و Windows Release/CTest برابر ۷/۷، شامل آزمون QR مصنوعی، escaping گزارش HTML و رفت‌وبرگشت نتیجه از worker ویندوز.
+- بستهٔ Portable در همان run CLI/OCR انگلیسی (`TEST`)، OCR فارسی در مسیر Unicode، گزارش فارسی، SHA-256 و provenance EXIF، و موتور ZXing روی تصویر مصنوعیِ بدون کد (`decoded-symbols=0`) را گذراند. GUI بومی فقط بازشدن پنجره و بسته‌شدن تمیز را گذراند؛ انتخاب فایل، ذخیرهٔ گزارش و بازبینی بصری هنوز دستی بررسی نشده‌اند.
+- artifact با ID `17238111298`، حجم ۲۵٬۰۹۸٬۳۰۵ بایت و digest آپلود GitHub برابر `sha256:eaaa75362265b6e61ce21142187fe5c8f002b1c8fcc91f32978a366c4cb07bb0` ساخته شد.
+- ابتدا آزمون worker ناسازگاری قرارداد را پیدا کرد: `signal_description` بدون `raw_signal` رد می‌شد. موتور QR اکنون فیلد سیگنال را خالی می‌گذارد و round-trip worker در run #94 موفق است.
+- QR/بارکد فقط رمزگشایی و مکان هندسی را نشان می‌دهد؛ payload یا اعتبار شناسه با صادرکننده تطبیق داده نمی‌شود. آزمون‌ها مصنوعی‌اند و ارزیابی میدانی اسناد ایرانی انجام نشده است.
+
 ## Stage 08 — PR #14، رابط فارسی و CI ویندوز
 
 - [Run #73](https://github.com/ali-yousefipour/SanadYar/actions/runs/50292324888) روی head نهایی PR، commit `41edc4b5f9a25c93ba67d372dec08609a6ee28e3`، Core ۴/۴، Windows ۷/۷، Release، CLI/OCR بسته، گزارش فارسی و lifecycle پنجره را گذراند.
