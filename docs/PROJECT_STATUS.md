@@ -5,9 +5,11 @@
 - PR [#14](https://github.com/ali-yousefipour/SanadYar/pull/14) در شاخهٔ `codex/persian-gui-professional-20261218` باز و به‌صورت draft است. تغییرها، میز مرور بومی راست‌چین، شرح/محدودیت فارسی هر یافته، مختصات پیکسل مبدأ، گزارش HTML فارسی، اصلاح عرض دکمه‌ها و گزینهٔ overlay، و pin کردن Actions با SHA کامل را پوشش می‌دهند. الگوریتم‌های تشخیص تغییر نکرده‌اند.
 - بازبینی منابع عمومی شامل PhotoHolmes و IMDL-BenCo برای benchmark تکرارپذیر، TGIF برای محدودیت تعمیم دستکاری‌های مولد، ابزارهای نمایش محلی و راهنمای DPI/accessibility ویندوز بود؛ کد، مدل و آستانه از مخزن دیگر کپی نشده است. منبع‌ها در `RESEARCH_NOTES.md` آمده‌اند.
 - Run [#69](https://github.com/ali-yousefipour/SanadYar/actions/runs/50264495599) روی head اولیهٔ `8ae46c09b2c622c854a37d453942f77b67f8a9f5` موفق شد: Core CTest برابر ۴/۴ و Windows برابر ۷/۷، Release build، CLI/OCR بسته، ورودی Unicode، provenance/SHA و آزمون lifecycle رابط بومی. این run پیش از اصلاح ابعاد نهایی و ارتقای Actionهای CI انجام شده؛ نتیجهٔ head تازه باید در ادامه ثبت شود.
+- Run [#70](https://github.com/ali-yousefipour/SanadYar/actions/runs/50288125621) روی `f3c37ec3a817571e24131aaf8eaf5115b2d6378e` هم Core ۴/۴ و Windows ۷/۷، Release build، smoke بسته و lifecycle رابط را گذراند. actionهای Node 24 با pin کامل اجرا شدند و هشدار deprecated مربوط به actionها تکرار نشد.
 - بستهٔ همان run با artifact digest `sha256:023772c04f11001ca7da230399beac930b087f34cf8e26c1db703e94a340c210` و ZIP داخلیِ `23,839,101` بایتی بررسی شد. ZIP داخلی با `SHA256SUMS.txt` برابر بود: `d26475e8d28229ad16029b95c9c1a4ae61905e4c92207420c3e49164f152ce39`.
 - بازبینی پنجرهٔ اولیه، کوتاه‌شدن بخشی از متن دکمه‌ها و کنترل overlay را در اندازهٔ پیش‌فرض نشان داد؛ عرض کنترل‌ها در این follow-up زیاد شده است. آزمون تعاملی انتخاب fixture مصنوعی و ذخیرهٔ گزارش هنوز کامل نشده است؛ هیچ گزارش آزمایشی ذخیره نشد.
-- این تغییر لایهٔ نمایش است، نه ارتقای دقت تشخیص. Stable همچنان به آزمون تعاملی موفق، ارزیابی مستقل روی مجموعهٔ مجاز و نماینده، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz decoderها، sanitizer و SBOM نیاز دارد.
+- لاگ Run #70 هشدار C++20 برای `filesystem::u8path` را در worker protocol، مسیر tessdata و تست آن نشان داد. follow-up بعدی این تبدیل‌ها را به سازندهٔ `path` از UTF-8 صریح منتقل می‌کند؛ CI همان آزمون Unicode را دوباره اجرا می‌کند.
+- این تغییر لایهٔ نمایش است، نه ارتقای دقت تشخیص. Stable همچنان به بازبینی تعاملی موفق، ارزیابی مستقل روی مجموعهٔ مجاز و نماینده، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz decoderها، sanitizer و SBOM نیاز دارد.
 
 ## Stage 01 — Preview پیشین
 

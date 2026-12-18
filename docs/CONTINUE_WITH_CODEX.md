@@ -1,8 +1,8 @@
 # وضعیت فعلی — 2026-12-18
 
 - PRهای #7، #8، #10 و #12 در main ادغام شده‌اند و Previewهایشان منتشر شده است؛ جزئیات زنده و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
-- PR #14 (`codex/persian-gui-professional-20261218`) میز مرور Win32 فارسی و گزارش HTML فارسی را اضافه کرده؛ الگوریتم‌های detector تغییر نکرده‌اند. Run #69 روی head اولیه موفق شد: Core 4/4، Windows 7/7، build Release و packaged CLI/OCR.
-- بررسی artifact و پنجرهٔ native نشان داد برخی متن‌های toolbar کوتاه می‌شدند. عرض دکمه و overlay زیاد شده و GitHub Actions به نسخه‌های Node 24 با SHA کامل pin شده است؛ CI نهایی روی head تازه لازم است. اجرای تعاملی انتخاب تصویر synthetic و ذخیرهٔ گزارش هنوز کامل نیست.
+- PR #14 (`codex/persian-gui-professional-20261218`) میز مرور Win32 فارسی و گزارش HTML فارسی را اضافه کرده؛ الگوریتم‌های detector تغییر نکرده‌اند. Run #69 و run #70 به‌ترتیب روی headهای اولیه و `f3c37ec3a817571e24131aaf8eaf5115b2d6378e` موفق شدند: Core 4/4، Windows 7/7، build Release و packaged CLI/OCR.
+- بررسی artifact و پنجرهٔ native نشان داد برخی متن‌های toolbar کوتاه می‌شدند. عرض دکمه و overlay زیاد شده و GitHub Actions به نسخه‌های Node 24 با SHA کامل pin شده است. Run #70 هشدارهای `u8path` در کد و تست را نشان داد؛ follow-up فعلی آن‌ها را با تبدیل صریح UTF-8 برطرف می‌کند و CI تازه لازم است. اجرای تعاملی انتخاب تصویر synthetic و ذخیرهٔ گزارش هنوز کامل نیست.
 - پژوهش benchmark و روش‌های مشابه در `RESEARCH_NOTES.md` ثبت شده؛ fixture synthetic و CI افزایش دقت میدانی را اثبات نمی‌کنند.
 - موارد باز پیش از stable: آزمون تعاملی موفق روی fixture synthetic، ارزیابی میدانی مستقل و مجاز، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM. Worker sandbox دسترسی فایل/شبکه نیست.
 

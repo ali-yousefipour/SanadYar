@@ -16,6 +16,7 @@
 #include <sstream>
 #include <iomanip>
 #include <stdexcept>
+#include <string_view>
 #include <openssl/rand.h>
 #include <array>
 #include <chrono>
@@ -44,6 +45,11 @@ std::vector<uint8_t> read(const fs::path& p,size_t cap){
  std::vector<uint8_t> b(static_cast<size_t>(n));f.seekg(0);if(!f.read(reinterpret_cast<char*>(b.data()),n))throw std::runtime_error("Input read failed");return b;
 }
 std::string u8(const fs::path& p){auto s=p.u8string();return {s.begin(),s.end()};}
+fs::path pathFromUtf8(std::string_view bytes){
+ std::u8string value;value.reserve(bytes.size());
+ for(const unsigned char byte:bytes)value.push_back(static_cast<char8_t>(byte));
+ return fs::path(std::move(value));
+}
 Image rgb(const cv::Mat& bgr){
  if(bgr.empty()||bgr.type()!=CV_8UC3||uint64_t(bgr.cols)*bgr.rows>24000000)throw std::runtime_error("Invalid or oversized decoded image");
  cv::Mat r;cv::cvtColor(bgr,r,cv::COLOR_BGR2RGB);return {r.cols,r.rows,std::vector<uint8_t>(r.data,r.data+r.total()*3)};
@@ -53,7 +59,7 @@ bool readTessdataFile(const char* filename,std::vector<char>* data){
  try{
   // Tesseract's default reader uses narrow file APIs on Windows. The C++20
   // filesystem path overload keeps UTF-8 tessdata paths native on Windows.
-  std::ifstream input(fs::u8path(filename),std::ios::binary|std::ios::ate);
+  std::ifstream input(pathFromUtf8(filename),std::ios::binary|std::ios::ate);
   if(!input)return false;
   const auto end=input.tellg();if(end==std::ifstream::pos_type(-1))return false;
   const auto length=static_cast<std::streamoff>(end);

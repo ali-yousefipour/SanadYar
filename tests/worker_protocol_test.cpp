@@ -44,11 +44,11 @@ int main() {
     CHECK(decoded.engine_results[0].raw_signal == engine.raw_signal);
     CHECK(decoded.engine_results[0].signal_description == engine.signal_description);
 
-    auto requestBytes = sy::worker::encodeRequest({std::filesystem::u8path(u8"C:/اسناد/نمونه.png"),
-                                                    std::filesystem::u8path(u8"C:/برنامه/tessdata"), {}});
+    auto requestBytes = sy::worker::encodeRequest({std::filesystem::path(u8"C:/اسناد/نمونه.png"),
+                                                    std::filesystem::path(u8"C:/برنامه/tessdata"), {}});
     auto request = sy::worker::decodeRequest(requestBytes);
-    CHECK(request.input == std::filesystem::u8path(u8"C:/اسناد/نمونه.png"));
-    CHECK(request.tessdata == std::filesystem::u8path(u8"C:/برنامه/tessdata"));
+    CHECK(request.input == std::filesystem::path(u8"C:/اسناد/نمونه.png"));
+    CHECK(request.tessdata == std::filesystem::path(u8"C:/برنامه/tessdata"));
     CHECK(request.model.empty());
 
     const std::uint8_t progress[] = {1, 0, 0, 0, 2, 0, 0, 0};
