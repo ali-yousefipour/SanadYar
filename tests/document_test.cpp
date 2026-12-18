@@ -219,6 +219,8 @@ int main(){
  auto xref=pdf.size();pdf+="xref\n0 "+std::to_string(offsets.size())+"\n0000000000 65535 f \n";for(size_t k=1;k<offsets.size();++k){auto n=std::to_string(offsets[k]);pdf+=std::string(10-n.size(),'0')+n+" 00000 n \n";}
  pdf+="trailer\n<< /Size "+std::to_string(offsets.size())+" /Root 1 0 R >>\nstartxref\n"+std::to_string(xref)+"\n%%EOF\n";
  auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));std::cerr<<"document-integration: ordinary PDF inspected\n";
+ std::cerr<<"document-integration: PDF engines="<<pd.engine_results.size()<<"\n";
+ for(const auto& engine:pd.engine_results){std::cerr<<"document-integration: engine="<<engine.id<<" status="<<static_cast<unsigned>(engine.status)<<"\n";for(const auto& evidence:engine.evidence)std::cerr<<"document-integration: evidence="<<evidence<<"\n";}
  CHECK(pd.engine_results.size()==2);CHECK(pd.engine_results[0].id=="pdf-revision-chain");CHECK(pd.engine_results[0].status==sy::EngineStatus::analyzed);
  CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));
  CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);
