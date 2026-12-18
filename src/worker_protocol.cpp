@@ -18,6 +18,12 @@ constexpr std::size_t maxPageNotes = 64;
 constexpr std::size_t maxNoteBytes = 4096;
 constexpr std::size_t maxFormatBytes = 16;
 constexpr std::size_t maxHashBytes = 64;
+constexpr std::size_t maxEngineResults = 128;
+constexpr std::size_t maxEngineEvidence = 64;
+constexpr std::size_t maxEngineLimitations = 32;
+constexpr std::size_t maxEngineSettings = 32;
+constexpr std::size_t maxEngineFieldBytes = 4096;
+constexpr std::size_t maxEngineMetadataBytes = 1024 * 1024;
 
 void ensureAppendSpace(const std::vector<std::uint8_t>& out, std::size_t length) {
     if (out.size() > maxFramePayload || length > maxFramePayload - out.size())
@@ -96,6 +102,11 @@ bool isSha256(std::string_view hash) {
     });
 }
 
+bool validEngineStatus(EngineStatus status) {
+    return status == EngineStatus::analyzed || status == EngineStatus::not_applicable ||
+           status == EngineStatus::insufficient_input || status == EngineStatus::unavailable;
+}
+
 class Reader {
 public:
     explicit Reader(std::span<const std::uint8_t> bytes) : bytes_(bytes) {
@@ -161,10 +172,10 @@ std::vector<std::uint8_t> encodeDocument(const Document& document) {
     if (!isSha256(document.hash) || document.format.empty() || document.format.size() > maxFormatBytes ||
         document.pages.empty() || document.pages.size() > maxPages ||
         document.previews.size() != document.pages.size() || document.ocr.size() != document.pages.size() ||
-        document.notes.size() > maxDocumentNotes)
+        document.notes.size() > maxDocumentNotes || document.engine_results.size() > maxEngineResults)
         throw std::runtime_error("Invalid worker document fields");
 
-    std::vector<std::uint8_t> out{'S', 'Y', 'D', 1};
+    std::vector<std::uint8_t> out{'S', 'Y', 'D', 2};
     appendString(out, document.hash, maxHashBytes);
     appendString(out, document.format, maxFormatBytes);
     appendU32(out, static_cast<std::uint32_t>(document.pages.size()));
@@ -218,12 +229,64 @@ std::vector<std::uint8_t> encodeDocument(const Document& document) {
         noteTotal += note.size();
         appendString(out, note, maxNoteBytes);
     }
+    appendU32(out, static_cast<std::uint32_t>(document.engine_results.size()));
+    std::size_t engineMetadataBytes = 0;
+    auto appendEngineField = [&](std::string_view value) {
+        if (value.size() > maxEngineFieldBytes || engineMetadataBytes > maxEngineMetadataBytes - value.size())
+            throw std::runtime_error("Worker engine metadata exceeds its size limit");
+        engineMetadataBytes += value.size();
+        appendString(out, value, maxEngineFieldBytes);
+    };
+    for (const auto& result : document.engine_results) {
+        if (result.id.empty() || result.id.size() > 128 || result.version.empty() || result.version.size() > 32 ||
+            !validEngineStatus(result.status) || result.elapsed_ms > 15ull * 60 * 1000 ||
+            (result.raw_signal && !std::isfinite(*result.raw_signal)) ||
+            (!result.raw_signal && !result.signal_description.empty()) ||
+            (result.page_index && *result.page_index >= document.pages.size()) ||
+            (result.region && !result.page_index) || result.evidence.size() > maxEngineEvidence ||
+            result.limitations.size() > maxEngineLimitations || result.settings.size() > maxEngineSettings)
+            throw std::runtime_error("Invalid worker engine result");
+        appendEngineField(result.id);
+        appendEngineField(result.version);
+        out.push_back(static_cast<std::uint8_t>(result.status));
+        out.push_back(result.page_index ? 1 : 0);
+        if (result.page_index) appendU32(out, *result.page_index);
+        out.push_back(result.region ? 1 : 0);
+        if (result.region) {
+            const auto& region = *result.region;
+            const auto& page = document.pages[*result.page_index];
+            if (region.x < 0 || region.y < 0 || region.w <= 0 || region.h <= 0 ||
+                std::int64_t(region.x) + region.w > page.width || std::int64_t(region.y) + region.h > page.height ||
+                region.engine.empty() || region.engine.size() > 128 || !std::isfinite(region.signal))
+                throw std::runtime_error("Invalid worker engine region");
+            appendU32(out, static_cast<std::uint32_t>(region.x));
+            appendU32(out, static_cast<std::uint32_t>(region.y));
+            appendU32(out, static_cast<std::uint32_t>(region.w));
+            appendU32(out, static_cast<std::uint32_t>(region.h));
+            appendEngineField(region.engine);
+            appendU64(out, std::bit_cast<std::uint64_t>(region.signal));
+        }
+        out.push_back(result.raw_signal ? 1 : 0);
+        if (result.raw_signal) appendU64(out, std::bit_cast<std::uint64_t>(*result.raw_signal));
+        appendEngineField(result.signal_description);
+        appendU64(out, result.elapsed_ms);
+        appendU32(out, static_cast<std::uint32_t>(result.evidence.size()));
+        for (const auto& item : result.evidence) appendEngineField(item);
+        appendU32(out, static_cast<std::uint32_t>(result.limitations.size()));
+        for (const auto& item : result.limitations) appendEngineField(item);
+        appendU32(out, static_cast<std::uint32_t>(result.settings.size()));
+        for (const auto& [key, value] : result.settings) {
+            if (key.empty()) throw std::runtime_error("Invalid worker engine setting");
+            appendEngineField(key);
+            appendEngineField(value);
+        }
+    }
     return out;
 }
 
 Document decodeDocument(std::span<const std::uint8_t> bytes) {
     if (bytes.size() < 4 || bytes.size() > maxFramePayload ||
-        bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'D' || bytes[3] != 1)
+        bytes[0] != 'S' || bytes[1] != 'Y' || bytes[2] != 'D' || bytes[3] != 2)
         throw std::runtime_error("Invalid worker document header");
     Reader reader(bytes.subspan(4));
     Document document;
@@ -298,6 +361,79 @@ Document decodeDocument(std::span<const std::uint8_t> bytes) {
         if (noteTotal > 1024 * 1024 - note.size()) throw std::runtime_error("Worker notes exceed their size limit");
         noteTotal += note.size();
         document.notes.push_back(std::move(note));
+    }
+    const auto engineCount = reader.u32();
+    checkCount(engineCount, maxEngineResults, reader.remaining(), 4);
+    document.engine_results.reserve(engineCount);
+    std::size_t engineMetadataBytes = 0;
+    auto readEngineField = [&]() {
+        auto value = reader.string(maxEngineFieldBytes);
+        if (engineMetadataBytes > maxEngineMetadataBytes - value.size())
+            throw std::runtime_error("Worker engine metadata exceeds its size limit");
+        engineMetadataBytes += value.size();
+        return value;
+    };
+    for (std::uint32_t i = 0; i < engineCount; ++i) {
+        EngineResult result;
+        result.id = readEngineField();
+        result.version = readEngineField();
+        const auto status = reader.raw(1)[0];
+        result.status = static_cast<EngineStatus>(status);
+        if (result.id.empty() || result.id.size() > 128 || result.version.empty() || result.version.size() > 32 ||
+            !validEngineStatus(result.status))
+            throw std::runtime_error("Invalid worker engine metadata");
+        const auto hasPage = reader.raw(1)[0];
+        if (hasPage > 1) throw std::runtime_error("Invalid worker engine page flag");
+        if (hasPage) {
+            const auto page = reader.u32();
+            if (page >= document.pages.size()) throw std::runtime_error("Invalid worker engine page index");
+            result.page_index = page;
+        }
+        const auto hasRegion = reader.raw(1)[0];
+        if (hasRegion > 1) throw std::runtime_error("Invalid worker engine region flag");
+        if (hasRegion) {
+            if (!result.page_index) throw std::runtime_error("Worker engine region has no page");
+            const auto x = reader.u32(), y = reader.u32(), w = reader.u32(), h = reader.u32();
+            auto engine = readEngineField();
+            const auto signal = std::bit_cast<double>(reader.u64());
+            const auto& page = document.pages[*result.page_index];
+            if (x > 12000 || y > 12000 || w == 0 || h == 0 || w > 12000 || h > 12000 ||
+                std::uint64_t(x) + w > std::uint64_t(page.width) || std::uint64_t(y) + h > std::uint64_t(page.height) ||
+                engine.empty() || engine.size() > 128 || !std::isfinite(signal))
+                throw std::runtime_error("Invalid worker engine region");
+            result.region = Region{static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                                   std::move(engine), signal};
+        }
+        const auto hasSignal = reader.raw(1)[0];
+        if (hasSignal > 1) throw std::runtime_error("Invalid worker raw signal flag");
+        if (hasSignal) {
+            const auto signal = std::bit_cast<double>(reader.u64());
+            if (!std::isfinite(signal)) throw std::runtime_error("Invalid worker raw signal");
+            result.raw_signal = signal;
+        }
+        result.signal_description = readEngineField();
+        if (!result.raw_signal && !result.signal_description.empty())
+            throw std::runtime_error("Worker signal description without signal");
+        result.elapsed_ms = reader.u64();
+        if (result.elapsed_ms > 15ull * 60 * 1000) throw std::runtime_error("Invalid worker engine duration");
+        const auto evidenceCount = reader.u32();
+        checkCount(evidenceCount, maxEngineEvidence, reader.remaining(), 4);
+        result.evidence.reserve(evidenceCount);
+        for (std::uint32_t n = 0; n < evidenceCount; ++n) result.evidence.push_back(readEngineField());
+        const auto limitationCount = reader.u32();
+        checkCount(limitationCount, maxEngineLimitations, reader.remaining(), 4);
+        result.limitations.reserve(limitationCount);
+        for (std::uint32_t n = 0; n < limitationCount; ++n) result.limitations.push_back(readEngineField());
+        const auto settingCount = reader.u32();
+        checkCount(settingCount, maxEngineSettings, reader.remaining(), 8);
+        result.settings.reserve(settingCount);
+        for (std::uint32_t n = 0; n < settingCount; ++n) {
+            auto key = readEngineField();
+            auto value = readEngineField();
+            if (key.empty()) throw std::runtime_error("Invalid worker engine setting");
+            result.settings.emplace_back(std::move(key), std::move(value));
+        }
+        document.engine_results.push_back(std::move(result));
     }
     if (!reader.done()) throw std::runtime_error("Trailing bytes in worker document");
     return document;

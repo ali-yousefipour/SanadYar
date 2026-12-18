@@ -12,6 +12,19 @@ int main() {
     source.previews.push_back({2, 1, {1, 2, 3, 4, 5, 6}});
     source.notes.push_back("offline test");
     source.ocr.push_back("سلام");
+    sy::EngineResult engine;
+    engine.id = "jpeg-quantization-tables";
+    engine.version = "1.0";
+    engine.status = sy::EngineStatus::analyzed;
+    engine.page_index = 0;
+    engine.region = sy::Region{10, 11, 12, 13, "jpeg-quantization-tables", 0.25};
+    engine.raw_signal = 0.25;
+    engine.signal_description = "raw uncalibrated fixture signal";
+    engine.evidence = {"DQT id=0 precision=8-bit"};
+    engine.limitations = {"Descriptive only"};
+    engine.settings = {{"source", "original bytes"}};
+    engine.elapsed_ms = 2;
+    source.engine_results.push_back(engine);
 
     auto encoded = sy::worker::encodeDocument(source);
     auto decoded = sy::worker::decodeDocument(encoded);
@@ -21,6 +34,15 @@ int main() {
     CHECK(decoded.pages[0].regions[0].signal == 0.625);
     CHECK(decoded.previews[0].rgb == source.previews[0].rgb);
     CHECK(decoded.ocr[0] == source.ocr[0] && decoded.notes == source.notes);
+    CHECK(decoded.engine_results.size() == 1);
+    CHECK(decoded.engine_results[0].id == engine.id && decoded.engine_results[0].version == engine.version);
+    CHECK(decoded.engine_results[0].status == sy::EngineStatus::analyzed);
+    CHECK(decoded.engine_results[0].evidence == engine.evidence && decoded.engine_results[0].settings == engine.settings);
+    CHECK(decoded.engine_results[0].elapsed_ms == engine.elapsed_ms);
+    CHECK(decoded.engine_results[0].page_index == engine.page_index);
+    CHECK(decoded.engine_results[0].region->x == 10 && decoded.engine_results[0].region->h == 13);
+    CHECK(decoded.engine_results[0].raw_signal == engine.raw_signal);
+    CHECK(decoded.engine_results[0].signal_description == engine.signal_description);
 
     auto requestBytes = sy::worker::encodeRequest({std::filesystem::u8path(u8"C:/اسناد/نمونه.png"),
                                                     std::filesystem::u8path(u8"C:/برنامه/tessdata"), {}});
@@ -60,6 +82,17 @@ int main() {
 
     auto invalidDocument = source;
     invalidDocument.pages[0].regions[0].engine.clear();
+    rejected = false;
+    try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected);
+    invalidDocument = source;
+    invalidDocument.engine_results[0].status = static_cast<sy::EngineStatus>(9);
+    rejected = false;
+    try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected);
+    invalidDocument = source;
+    invalidDocument.engine_results[0].region = sy::Region{319, 0, 2, 1, "bad", 1.0};
+    invalidDocument.engine_results[0].page_index = 0;
     rejected = false;
     try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
     CHECK(rejected);

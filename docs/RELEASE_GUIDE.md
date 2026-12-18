@@ -8,9 +8,9 @@
 4. دانلود `SanadYar-Windows-x64-Portable.zip` و `SHA256SUMS.txt`، تطبیق manifest، سپس استخراج و بررسی وجود GUI، CLI، worker، DLLها، `tessdata` و مجوزها را انجام دهید.
 5. ثبت کنید کدام آزمون‌ها خودکار بوده‌اند و کدام بررسی دستی یا Windows 10/11 تمیز انجام نشده‌اند.
 
-## وضعیت فعلی
+## وضعیت انتشار
 
-Preview مرحلهٔ دوم: [`v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd)، target commit `16e5f95bd03b0f34a12e1962baba05ec961de4cd`. Portable ZIP برابر 23,773,454 بایت و SHA-256 آن `bc574a18b859917ba86d7d52498f1227bae96af8bb61db878981f0346ed211f1` است؛ این فایل با checksum manifest تطبیق داده شد.
+نسخه‌های قابل دریافت در [فهرست Releases](https://github.com/ali-yousefipour/SanadYar/releases) هستند. commit هدف، اندازه و SHA-256 هر بستهٔ بررسی‌شده را در `PROJECT_STATUS.md` و `TEST_REPORT.md` ثبت کنید. انتشارهای موجود Preview هستند تا زمانی که ارزیابی مستقل و آزمون‌های نصب پاک Windows 10/11 کامل شوند.
 
 ## Stable
 

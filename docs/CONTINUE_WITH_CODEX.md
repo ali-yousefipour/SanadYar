@@ -6,6 +6,10 @@
 - موارد باقی‌مانده پیش از stable: ارزیابی میدانی مستقل، بازبینی تعاملی/بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM.
 - worker با توکن یکسان کاربر است، نه sandbox کامل. fuzz، sanitizer کل برنامه، SBOM، Windows 10/11 تمیز و ارزیابی علمی مستقل باز هستند.
 
+## کار در حال ادامه
+
+در PR #7 روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` استخراج توصیفی DQT و خروجی EngineResult اضافه شد؛ Run #44، Core ۳/۳ و Windows ۵/۵ را گذراند. artifact و SHA داخلی/خارجی هم بررسی شدند. `cmake` محلی موجود نیست. اکنون مستندات run #44 را ثبت می‌کنند؛ head جدید PR باید CI بگیرد، سپس PR پس از کنترل‌ها ادغام و Preview main بررسی شود. Double-JPEG و انتساب منشأ پیاده‌سازی نشده‌اند.
+
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
 به عنوان تیم C++20، OpenCV، Win32، PDF/OCR، جرم‌شناسی دیجیتال، ML، QA و DevSecOps عمل کن. از آخرین کد ادامه بده، نه بازنویسی. P0 تا P6 نقشه راه را به ترتیب اجرا کن؛ ابتدا بیلد و انتشار پیش‌نمایش را تکمیل کن و سپس موتورهای پیشرفته، امنیت، OCR، AI و UX را تکمیل کن.

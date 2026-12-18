@@ -2,7 +2,7 @@
 
 ## وضعیت نسخه
 
-Preview فعلی [نسخهٔ Stage 02](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.16e5f95bd03b0f34a12e1962baba05ec961de4cd) است؛ بستهٔ portable شامل worker جداگانه و OCR فارسی/انگلیسی است.
+بستهٔ portable را از [فهرست GitHub Releases](https://github.com/ali-yousefipour/SanadYar/releases) دریافت کنید. برنامه در وضعیت Preview است و نسخهٔ stable اعلام نشده است.
 
 ## تحلیل سند
 
@@ -11,6 +11,8 @@ Preview فعلی [نسخهٔ Stage 02](https://github.com/ali-yousefipour/SanadY
 3. درصد پیشرفت صفحه‌ها در نوار وضعیت دیده می‌شود. «لغو تحلیل» در Preview فعلی worker را متوقف می‌کند؛ نتیجهٔ ناقص ارائه نمی‌شود.
 4. از فهرست صفحه‌ها برای جابه‌جایی PDF چندصفحه‌ای و از گزینهٔ نمایش برای کنترل overlay استفاده کنید.
 5. «ذخیره گزارش» را بزنید و مسیر جدید انتخاب کنید. گزارش HTML راست‌چین است و می‌توان آن را در مرورگر به PDF چاپ کرد. گزارش موجود بازنویسی نمی‌شود.
+
+در گزارش JPEG، بخش `jpeg-quantization-tables v1.0` جدول‌های DQT موجود پیش از اولین scan، مقدارها به ترتیب zigzag، تنظیمات و محدودیت‌های موتور را نشان می‌دهد. این بخش شرح دادهٔ header است؛ به‌تنهایی منشأ دوربین، دستکاری یا تعداد دفعات فشرده‌سازی را تعیین نمی‌کند.
 
 ## OCR و داده‌ها
 

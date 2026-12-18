@@ -23,3 +23,12 @@
 - در Preview منتشرشده، انتخاب فایل و ذخیره گزارش از طریق UI دستی بررسی نشده است؛ workflow فقط lifecycle پنجره را تأیید کرده.
 - انتخاب/ذخیرهٔ دستی و بازبینی بصری GUI، نصب پاک Windows 10/11، stress enforcement سقف منابع worker، fuzz کامل decoder، sanitizer کل برنامه، SBOM و دقت میدانی/آزمون مستقل انجام نشده‌اند.
 - fixtureهای مصنوعی و OCR آزمایشی اثبات جعل یا دقت کارشناسی نیستند. Preview stable نیست.
+
+## Stage 03 — PR #7، commit قابلیت
+
+- [Run #44](https://github.com/ali-yousefipour/SanadYar/actions/runs/50190694823) روی commit قابلیت `b82195a0b13272d2283119a145fa06991d6dbfec` موفق شد: Core CTest برابر ۳/۳؛ Windows Release و CTest برابر ۵/۵ شامل `document_integration` و `worker_protocol`.
+- `document_integration` روی JPEG مصنوعی، ۶۴ مقدار گزارش‌شده را با بایت‌های DQT اصلی مقایسه کرد، رد مقدار صفر را بررسی کرد و انتقال نتیجه از worker ویندوز را گذراند. `worker_protocol` round-trip و رد وضعیت/ناحیهٔ نامعتبر را بررسی کرد.
+- portable package، CLI/OCR انگلیسی، OCR فارسی در مسیر Unicode، SHA ورودی و lifecycle پنجرهٔ بومی موفق شدند. job انتشار روی PR طبق workflow اجرا نمی‌شود.
+- artifact run #44 با SHA بیرونی `7da475ea3d10f649e6df8c90f8cb6df2fc4e87d2255d83bbc6429e0e996332bc` و portable ZIP داخلی 23,791,497 بایت / SHA-256 `e22ba7cfca05b8dedcd91d13f087a1006cd347c7e42e1451cdf26226cb941740` تطبیق داده شد؛ وجود فایل‌های اجرا، README، OCR و مجوزها بررسی شد.
+- CMake محلی در PATH موجود نیست. پس از تغییرات مستندات، head نهایی PR به run مستقل نیاز دارد.
+- آزمون مصنوعی فقط صحت parser/پروتکل مهندسی را می‌سنجد؛ دیتاست واقعی مجاز، نرخ خطا یا اعتبار میدانی را نمی‌سنجد.
