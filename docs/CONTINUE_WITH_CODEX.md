@@ -1,14 +1,15 @@
 # وضعیت فعلی — 2026-12-18
 
-- PRهای #7، #8، #10 و #12 در main ادغام شده‌اند و Previewهایشان منتشر شده است؛ جزئیات زنده و checksumها در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
-- PR #14 (`codex/persian-gui-professional-20261218`) میز مرور Win32 فارسی و گزارش HTML فارسی را اضافه کرده؛ الگوریتم‌های detector تغییر نکرده‌اند. Runهای #69 تا #72 موفق شدند: Core 4/4، Windows 7/7، build Release و packaged CLI/OCR. Run #72 روی `3ac25c739b17f525990d43e7e77fce4c004428d6` بود.
-- بررسی artifact و پنجرهٔ native نشان داد برخی متن‌های toolbar کوتاه می‌شدند. عرض دکمه و overlay زیاد شده و GitHub Actions به نسخه‌های Node 24 با SHA کامل pin شده است. هشدارهای `u8path` و تبدیل fixture با CI #71/#72 رفع شدند. آزمون تعاملی انتخاب تصویر synthetic و ذخیرهٔ گزارش هنوز کامل نیست.
+- PRهای #7، #8، #10، #12 و #14 در main ادغام شده‌اند و Previewهایشان منتشر شده است؛ وضعیت و checksumهای اخیر در `PROJECT_STATUS.md` و `TEST_REPORT.md` است.
+- PR #14، commit ادغام `776586533c22bce597b0b6f44703ec7697316a6b`، میز مرور Win32 راست‌چین و شرح/گزارش فارسی یافته‌ها را اضافه کرد؛ الگوریتم‌های detector تغییر نکرده‌اند. Runهای #69 تا #74 همگی موفق شدند؛ Run #74 روی main، Core 4/4، Windows 7/7، ساخت Release، آزمون CLI/OCR بسته و انتشار را گذراند.
+- Preview متناظر با commit ادغام منتشر و ZIP آن با SHA-256 محلی و `SHA256SUMS.txt` تطبیق داده شد. عرض دکمه‌ها و overlay اصلاح شده و Actions با SHA کامل pin شده‌اند؛ هشدارهای `u8path` و تبدیل fixture نیز رفع شده‌اند.
+- بازبینی تعاملی fixture مصنوعی پس از اصلاح کنترل‌ها و ذخیرهٔ گزارش هنوز کامل نیست. در تلاش قبلی یک تصویر محلیِ ازپیش‌موجود فعال شد؛ برنامه بسته شد و گزارشی ذخیره نشد. هیچ سند یا تصویر به مخزن اضافه نشد.
 - پژوهش benchmark و روش‌های مشابه در `RESEARCH_NOTES.md` ثبت شده؛ fixture synthetic و CI افزایش دقت میدانی را اثبات نمی‌کنند.
 - موارد باز پیش از stable: آزمون تعاملی موفق روی fixture synthetic، ارزیابی میدانی مستقل و مجاز، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz کامل decoderها، sanitizer کل برنامه و SBOM. Worker sandbox دسترسی فایل/شبکه نیست.
 
-## کار در حال ادامه
+## گام‌های باز پیش از stable
 
-ابعاد GUI و pinهای CI را بررسی و commit/push کن، سپس CI دقیق head را تا موفقیت پیگیری کن. PR #14 را پس از بازبینی کنترل‌ها ادغام و Preview Portable Windows x64 را منتشر کن؛ SHA asset را با GitHub و `SHA256SUMS.txt` تطبیق بده. برای stable هیچ ادعایی نکن تا آزمون‌های مستقل، ارزیابی میدانی و پاک Windows 10/11 تکمیل شوند.
+بازبینی تعاملی GUI را با fixture مصنوعی در مسیر کنترل‌شده کامل کن؛ سپس آزمون accessibility، نصب پاک Windows 10/11، stress سقف‌های worker، fuzz decoderها، sanitizer کل برنامه، SBOM و ارزیابی میدانی مستقل و مجاز را پیگیری کن. Preview فعلی stable نیست و CI یا fixture مصنوعی دقت میدانی را اثبات نمی‌کنند.
 
 # مأموریت Codex
 به ali-yousefipour/SanadYar متصل شو. آخرین main، PR #1، شاخه feat/forensics-v0.1، Actions و Releases را بررسی کن؛ docs/PROJECT_STATUS.md، ARCHITECTURE.md، ROADMAP.md و AGENTS.md شاخه توسعه را بخوان. وضعیت زنده بر مستند تاریخی مقدم است.
