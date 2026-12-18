@@ -20,8 +20,9 @@
 #include <winrt/base.h>
 #include "worker_windows.hpp"
 #endif
-#define CHECK(x) do {if(!(x))throw std::runtime_error(#x);}while(false)
+#define CHECK(x) do {if(!(x)){std::cerr<<"CHECK failed at "<<__FILE__<<":"<<__LINE__<<": " #x <<'\n';throw std::runtime_error(#x);}}while(false)
 int main(){
+ try {
 #ifdef _WIN32
  winrt::init_apartment();
 #endif
@@ -250,4 +251,11 @@ int main(){
  winrt::uninit_apartment();
 #endif
  fs::remove_all(base);std::cout<<"document integration checks passed\n";
+ } catch(const std::exception& error) {
+  std::cerr<<"document integration failure: "<<error.what()<<'\n';
+  return 1;
+ } catch(...) {
+  std::cerr<<"document integration failure: unknown exception\n";
+  return 1;
+ }
 }
