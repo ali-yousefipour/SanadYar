@@ -30,7 +30,7 @@
 - `document_integration` روی JPEG مصنوعی، ۶۴ مقدار گزارش‌شده را با بایت‌های DQT اصلی مقایسه کرد، رد مقدار صفر را بررسی کرد و انتقال نتیجه از worker ویندوز را گذراند. `worker_protocol` round-trip و رد وضعیت/ناحیهٔ نامعتبر را بررسی کرد.
 - portable package، CLI/OCR انگلیسی، OCR فارسی در مسیر Unicode، SHA ورودی و lifecycle پنجرهٔ بومی موفق شدند. job انتشار روی PR طبق workflow اجرا نمی‌شود.
 - artifact run #44 با SHA بیرونی `7da475ea3d10f649e6df8c90f8cb6df2fc4e87d2255d83bbc6429e0e996332bc` و portable ZIP داخلی 23,791,497 بایت / SHA-256 `e22ba7cfca05b8dedcd91d13f087a1006cd347c7e42e1451cdf26226cb941740` تطبیق داده شد؛ وجود فایل‌های اجرا، README، OCR و مجوزها بررسی شد.
-- CMake محلی در PATH موجود نیست. پس از تغییرات مستندات، head نهایی PR به run مستقل نیاز دارد.
+- CMake محلی در PATH موجود نیست. Run #45 روی head نهایی مستندات و PR #7 گذشت.
 - آزمون مصنوعی فقط صحت parser/پروتکل مهندسی را می‌سنجد؛ دیتاست واقعی مجاز، نرخ خطا یا اعتبار میدانی را نمی‌سنجد.
 
 ## انتشار Stage 03 روی main
@@ -43,4 +43,6 @@
 ## Stage 03 ادامه — EXIF محدود
 
 - fixture جدید در `document_integration` جدول پایهٔ تگ‌ها را در هر دو endian، تاریخ‌ها، ابعاد، Orientation، وجود GPS pointer بدون مختصات و offset خارج از محدوده می‌سنجد. آزمون بایت‌های اصلی و SHA نیز حفظ شده است.
-- این آزمون‌ها synthetic هستند و در زمان ثبت این سند هنوز run نهایی Windows/Core برای این تغییر گزارش نشده است.
+- Run [#47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit `b795acea72b860ddf193ee9e8914c8761834a897` موفق شد: Core ۳/۳؛ Windows Release و CTest ۵/۵، از جمله `document_integration`, `copy_move_sift_synthetic` و `worker_protocol`.
+- CLI بسته OCR انگلیسی `TEST` را خواند؛ CLI بسته در مسیر Unicode OCR فارسی، SHA ورودی و lifecycle پنجرهٔ بومی را نیز گذراند. پس از ثبت همین شواهد، تغییر مستندات نیازمند CI روی head نهایی است.
+- این آزمون‌ها synthetic/engineering هستند و نرخ خطای میدانی یا دقت کارشناسی را نمی‌سنجند.

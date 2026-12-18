@@ -4,6 +4,7 @@
 
 - Add `jpeg-exif-metadata` v1.0 for bounded extraction of selected basic EXIF fields from original JPEG APP1 bytes, with explicit privacy, scope and authenticity limits.
 - Add synthetic little-/big-endian EXIF fixtures covering selected tags, timestamps, malformed offsets, GPS omission and worker round-trip.
+- Feature commit `b795acea72b860ddf193ee9e8914c8761834a897` passed Core 3/3 and Windows CTest 5/5 in Run [#47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460); the final documentation-bearing PR head still needs its own run.
 
 ## Stage 03 Preview
 

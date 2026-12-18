@@ -38,4 +38,5 @@ Preview مرحلهٔ دوم منتشر و checksum آن تأیید شده است
 
 - شاخهٔ `codex/jpeg-exif-metadata-20261218`، parser محدود APP1 EXIF را برای Make، Model، Software، تاریخ‌ها، ابعاد و Orientation اضافه می‌کند؛ مختصات GPS، MakerNotes، XMP/IPTC و thumbnail استخراج نمی‌شوند.
 - fixture مصنوعی هر دو byte order، تگ‌های پایه، اختلاف timestamp، presence pointer GPS بدون خروج مختصات و offset خراب را بررسی می‌کند. round-trip worker نیز روی Windows CTest قرار دارد.
-- این تغییر هنوز نیازمند CI روی head نهایی PR و بررسی بستهٔ Preview بعد از ادغام است؛ fixture synthetic ارزیابی میدانی یا اثبات اصالت نیست.
+- [Run #47](https://github.com/ali-yousefipour/SanadYar/actions/runs/50196811460) روی commit `b795acea72b860ddf193ee9e8914c8761834a897` موفق شد: Core CTest برابر ۳/۳؛ Windows Release و CTest برابر ۵/۵؛ CLI بسته، OCR فارسی/انگلیسی، SHA ورودی و lifecycle پنجره نیز موفق بودند.
+- PR [#8](https://github.com/ali-yousefipour/SanadYar/pull/8) باز است. پس از ثبت شواهد run در مستندات، head نهایی باید CI جدا بگیرد؛ سپس merge و بررسی Preview بعد از ادغام انجام می‌شود. fixture synthetic ارزیابی میدانی یا اثبات اصالت نیست.
