@@ -251,8 +251,9 @@ int main(){
  std::stop_source stopPdf;std::vector<unsigned> completed;
  sy::AnalysisControl pdfControl{stopPdf.get_token(),[&](unsigned n,unsigned total){CHECK(total==2);completed.push_back(n);if(n==1)stopPdf.request_stop();}};
  cancelled=false;try{sy::inspect(valid,{},{},pdfControl);}catch(const sy::AnalysisCancelled&){cancelled=true;}
+ std::cerr<<"document-integration: PDF cancellation path returned\n";
  CHECK(cancelled&&completed.size()==2&&completed[0]==0&&completed[1]==1);
- CHECK(sy::inspect(valid).hash==pd.hash);
+ std::cerr<<"document-integration: before second PDF inspection\n";CHECK(sy::inspect(valid).hash==pd.hash);std::cerr<<"document-integration: second PDF inspection returned\n";
  std::cerr<<"document-integration: PDF progress and final checks complete\n";
  winrt::uninit_apartment();
 #endif
