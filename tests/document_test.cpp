@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
-#include <iostream>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -210,7 +209,7 @@ int main(){
  auto malformedExifPath=base/"exif-malformed.jpg";{std::ofstream f(malformedExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(malformedExifBytes.data()),static_cast<std::streamsize>(malformedExifBytes.size()))));}
  auto malformedExif=sy::inspect(malformedExifPath);CHECK(malformedExif.engine_results[1].status==sy::EngineStatus::insufficient_input);
  CHECK(std::any_of(malformedExif.engine_results[1].limitations.begin(),malformedExif.engine_results[1].limitations.end(),[](const auto& item){return item.find("malformed")!=std::string::npos;}));
- auto bad=base/"bad.pdf";{std::ofstream f(bad);f<<"%PDF-invalid";}refused=false;try{sy::inspect(bad);}catch(...){refused=true;}CHECK(refused);std::cerr<<"document-integration: malformed PDF handled\n";
+ auto bad=base/"bad.pdf";{std::ofstream f(bad);f<<"%PDF-invalid";}refused=false;try{sy::inspect(bad);}catch(...){refused=true;}CHECK(refused);
 #ifdef _WIN32
  // Build a valid two-page PDF fixture with distinct page sizes and calculated xref offsets.
  std::string pdf="%PDF-1.4\n";std::vector<size_t> offsets{0};
@@ -218,13 +217,7 @@ int main(){
  for(size_t k=0;k<obj.size();++k){offsets.push_back(pdf.size());pdf+=std::to_string(k+1)+" 0 obj\n"+obj[k]+"\nendobj\n";}
  auto xref=pdf.size();pdf+="xref\n0 "+std::to_string(offsets.size())+"\n0000000000 65535 f \n";for(size_t k=1;k<offsets.size();++k){auto n=std::to_string(offsets[k]);pdf+=std::string(10-n.size(),'0')+n+" 00000 n \n";}
  pdf+="trailer\n<< /Size "+std::to_string(offsets.size())+" /Root 1 0 R >>\nstartxref\n"+std::to_string(xref)+"\n%%EOF\n";
- auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));std::cerr<<"document-integration: ordinary PDF inspected\n";
- std::cerr<<"document-integration: PDF engines="<<pd.engine_results.size()<<"\n";
- for(const auto& engine:pd.engine_results){std::cerr<<"document-integration: engine="<<engine.id<<" status="<<static_cast<unsigned>(engine.status)<<"\n";for(const auto& evidence:engine.evidence)std::cerr<<"document-integration: evidence="<<evidence<<"\n";}
- CHECK(pd.engine_results.size()==2);CHECK(pd.engine_results[0].id=="pdf-revision-chain");CHECK(pd.engine_results[0].status==sy::EngineStatus::analyzed);
- CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));
- CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);
- CHECK(std::any_of(pd.engine_results[1].evidence.begin(),pd.engine_results[1].evidence.end(),[](const auto& item){return item.find("No AcroForm")!=std::string::npos;}));
+ auto valid=unicode/fs::path(u8"سند دو صفحه.pdf");{std::ofstream f(valid,std::ios::binary);f<<pdf;}auto pd=sy::inspect(valid);CHECK(pd.pages.size()==2);CHECK(pd.format=="PDF");CHECK(pd.previews.size()==2);CHECK(pd.ocr.size()==2);CHECK(pd.pages[0].height>pd.pages[0].width);CHECK(pd.pages[1].width>pd.pages[1].height);CHECK(pd.hash==sy::sha256(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(pdf.data()),pdf.size())));CHECK(pd.engine_results.size()==2);CHECK(pd.engine_results[0].id=="pdf-revision-chain");CHECK(pd.engine_results[0].status==sy::EngineStatus::analyzed);CHECK(std::any_of(pd.engine_results[0].evidence.begin(),pd.engine_results[0].evidence.end(),[](const auto& item){return item.find("parsed_revision_count=1")!=std::string::npos;}));CHECK(pd.engine_results[1].id=="pdf-signature-byte-range");CHECK(pd.engine_results[1].status==sy::EngineStatus::analyzed);CHECK(std::any_of(pd.engine_results[1].evidence.begin(),pd.engine_results[1].evidence.end(),[](const auto& item){return item.find("No AcroForm")!=std::string::npos;}));
  auto incrementalPdf=pdf;std::vector<std::pair<unsigned,std::string>> updates{
   {1,"<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>"},
   {6,"<< /Fields [7 0 R 9 0 R] >>"},
@@ -239,9 +232,8 @@ int main(){
  incrementalPdf+="trailer\n<< /Size 11 /Root 1 0 R /Prev "+std::to_string(previousXref)+" >>\nstartxref\n"+std::to_string(incrementalXref)+"\n%%EOF\n";
  QPDF incrementalParser;incrementalParser.processMemoryFile("synthetic incremental PDF",incrementalPdf.data(),incrementalPdf.size());
  std::vector<sy::EngineResult> incrementalResults;
- sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),
+ sy::inspectPdfForensics(incrementalParser.getTrailer(),incrementalParser.getRoot(),&incrementalParser,
   std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(incrementalPdf.data()),incrementalPdf.size()),incrementalResults);
- std::cerr<<"document-integration: incremental PDF engines inspected\n";
  CHECK(incrementalResults.size()==2);
  const auto& revisionEngine=incrementalResults[0];CHECK(revisionEngine.id=="pdf-revision-chain");
  CHECK(std::any_of(revisionEngine.evidence.begin(),revisionEngine.evidence.end(),[](const auto& item){return item.find("parsed_revision_count=2")!=std::string::npos;}));
@@ -253,10 +245,8 @@ int main(){
  std::stop_source stopPdf;std::vector<unsigned> completed;
  sy::AnalysisControl pdfControl{stopPdf.get_token(),[&](unsigned n,unsigned total){CHECK(total==2);completed.push_back(n);if(n==1)stopPdf.request_stop();}};
  cancelled=false;try{sy::inspect(valid,{},{},pdfControl);}catch(const sy::AnalysisCancelled&){cancelled=true;}
- std::cerr<<"document-integration: PDF cancellation path returned\n";
  CHECK(cancelled&&completed.size()==2&&completed[0]==0&&completed[1]==1);
- std::cerr<<"document-integration: before second PDF inspection\n";CHECK(sy::inspect(valid).hash==pd.hash);std::cerr<<"document-integration: second PDF inspection returned\n";
- std::cerr<<"document-integration: PDF progress and final checks complete\n";
+ CHECK(sy::inspect(valid).hash==pd.hash);
  winrt::uninit_apartment();
 #endif
  fs::remove_all(base);std::cout<<"document integration checks passed\n";

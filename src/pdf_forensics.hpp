@@ -6,6 +6,7 @@
 #include <vector>
 
 class QPDFObjectHandle;
+class QPDF;
 
 namespace sy {
 
@@ -13,6 +14,7 @@ namespace sy {
 // This does not verify CMS signatures, certificates, or signer trust.
 void inspectPdfForensics(QPDFObjectHandle trailer,
                          QPDFObjectHandle root,
+                         QPDF* parserContext,
                          std::span<const std::uint8_t> originalBytes,
                          std::vector<EngineResult>& results);
 

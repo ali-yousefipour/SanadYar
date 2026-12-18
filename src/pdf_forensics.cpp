@@ -536,11 +536,12 @@ EngineResult inspectSignatureRanges(QPDFObjectHandle root, std::size_t fileSize)
 
 void inspectPdfForensics(QPDFObjectHandle trailer,
                          QPDFObjectHandle root,
+                         QPDF* parserContext,
                          std::span<const std::uint8_t> originalBytes,
                          std::vector<EngineResult>& results)
 {
     try {
-        results.push_back(inspectRevisionChain(trailer, originalBytes, trailer.getOwningQPDF()));
+        results.push_back(inspectRevisionChain(trailer, originalBytes, parserContext));
     } catch (const std::exception&) {
         EngineResult result;
         result.id = "pdf-revision-chain";
