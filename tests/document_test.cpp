@@ -16,11 +16,12 @@
 #include <thread>
 #include <iterator>
 #include <utility>
+#include <cstdio>
 #ifdef _WIN32
 #include <winrt/base.h>
 #include "worker_windows.hpp"
 #endif
-#define CHECK(x) do {if(!(x))throw std::runtime_error(#x);}while(false)
+#define CHECK(x) do {if(!(x)){std::fprintf(stderr,"CHECK failed at %s:%d: %s\n",__FILE__,__LINE__,#x);throw std::runtime_error(#x);}}while(false)
 int main(){
 #ifdef _WIN32
  winrt::init_apartment();
