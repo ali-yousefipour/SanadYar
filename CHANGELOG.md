@@ -1,5 +1,13 @@
 # Change log
 
+## Stage 08 Preview — Persian forensic review workspace (2026-12-18)
+
+- Reworked the native Win32 window into a right-to-left review workspace with a document preview, page selector, technical-finding list, Persian per-finding explanation/limitation, and a distinct selected-region outline.
+- Added per-monitor DPI handling, `Ctrl+O`/`Ctrl+S`/`Esc` shortcuts, Persian progress and error text, and a one-page preview buffer to avoid rebuilding the display bitmap on every repaint.
+- Reworked HTML reports to explain each image region in Persian while keeping stable engine IDs, raw values, settings, and evidence available for technical review.
+- Added Persian presentation checks and a packaged CLI report assertion. A local MSVC `/W4` compile of the GUI and the presentation test passed; full CTest and packaged Windows verification are pending CI.
+- This change does not alter detector algorithms or establish improved field accuracy. The native UI still lacks zoom/pan, side-by-side comparison, and independent Narrator/high-contrast verification.
+
 ## Stage 03 Preview — experimental JPEG DCT periodicity (2026-12-18)
 
 - Added `jpeg-dct-histogram-periodicity` v1.0, a bounded raw periodicity statistic over selected quantized AC coefficient histograms read from original JPEG bytes. It is not a double-JPEG classifier or calibrated score.
