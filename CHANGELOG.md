@@ -1,5 +1,10 @@
 # Change log
 
+## Unreleased
+
+- Add zero-based source byte offsets for selected EXIF entries and their values, resolved against the original JPEG bytes and recorded alongside the input SHA-256.
+- Add little- and big-endian fixture assertions for absolute offsets of an out-of-line ASCII tag and an inline numeric tag.
+
 ## Stage 03 Preview
 
 - PR #7 added DQT extraction and structured `EngineResult` records; merge commit `b4a411e2de4531470480735fb642958791ca7001` passed Run [#46](https://github.com/ali-yousefipour/SanadYar/actions/runs/50192558266).

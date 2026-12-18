@@ -134,6 +134,59 @@ jobs:
           if (!$ocrText.Success -or $ocrText.Groups[1].Value -notmatch '[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]{2,}') { throw 'Persian OCR text missing from actual OCR section' }
           $inputHash = (Get-FileHash $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
           if (!$html.Contains($inputHash)) { throw 'Report input SHA-256 mismatch' }
+          # Package-level EXIF provenance smoke: insert a synthetic, bounded APP1 segment into a valid JPEG.
+          function Add-Tiff16 {
+            param([System.Collections.Generic.List[byte]]$Bytes,[uint16]$Value)
+            $Bytes.Add([byte]($Value -band 255))
+            $Bytes.Add([byte](($Value -shr 8) -band 255))
+          }
+          function Add-Tiff32 {
+            param([System.Collections.Generic.List[byte]]$Bytes,[uint32]$Value)
+            for ($shift=0; $shift -lt 32; $shift+=8) { $Bytes.Add([byte](($Value -shr $shift) -band 255)) }
+          }
+          $exifBase = Join-Path $portable 'base-image.jpg'
+          $exifBitmap = [System.Drawing.Bitmap]::new(500,180)
+          $exifGraphics = [System.Drawing.Graphics]::FromImage($exifBitmap)
+          $exifFont = [System.Drawing.Font]::new('Arial',42)
+          try {
+            $exifGraphics.Clear([System.Drawing.Color]::White)
+            $exifGraphics.DrawString('EXIF',$exifFont,[System.Drawing.Brushes]::Black,24,28)
+            $exifBitmap.Save($exifBase,[System.Drawing.Imaging.ImageFormat]::Jpeg)
+          } finally { $exifFont.Dispose(); $exifGraphics.Dispose(); $exifBitmap.Dispose() }
+          $tiff = [System.Collections.Generic.List[byte]]::new()
+          $tiff.AddRange([System.Text.Encoding]::ASCII.GetBytes('II'))
+          Add-Tiff16 $tiff 42; Add-Tiff32 $tiff 8; Add-Tiff16 $tiff 2
+          Add-Tiff16 $tiff 0x010f; Add-Tiff16 $tiff 2; Add-Tiff32 $tiff 5; Add-Tiff32 $tiff 38
+          Add-Tiff16 $tiff 0x0112; Add-Tiff16 $tiff 3; Add-Tiff32 $tiff 1; Add-Tiff16 $tiff 6; $tiff.Add(0); $tiff.Add(0)
+          Add-Tiff32 $tiff 0
+          $tiff.AddRange([byte[]](0x54,0x65,0x73,0x74,0))
+          $exifPayload = [System.Collections.Generic.List[byte]]::new()
+          $exifPayload.AddRange([System.Text.Encoding]::ASCII.GetBytes('Exif')); $exifPayload.Add(0); $exifPayload.Add(0)
+          $exifPayload.AddRange($tiff.ToArray())
+          $segmentLength = [uint16](2 + $exifPayload.Count)
+          $exifSegment = [System.Collections.Generic.List[byte]]::new()
+          $exifSegment.Add(0xff); $exifSegment.Add(0xe1)
+          $exifSegment.Add([byte](($segmentLength -shr 8) -band 255)); $exifSegment.Add([byte]($segmentLength -band 255))
+          $exifSegment.AddRange($exifPayload.ToArray())
+          $jpegBytes = [System.IO.File]::ReadAllBytes($exifBase)
+          if ($jpegBytes.Length -lt 4 -or $jpegBytes[0] -ne 0xff -or $jpegBytes[1] -ne 0xd8) { throw 'Generated JPEG fixture is invalid' }
+          $jpegWithExif = [System.IO.MemoryStream]::new()
+          try {
+            $jpegWithExif.Write($jpegBytes,0,2)
+            $segmentBytes = $exifSegment.ToArray(); $jpegWithExif.Write($segmentBytes,0,$segmentBytes.Length)
+            $jpegWithExif.Write($jpegBytes,2,$jpegBytes.Length-2)
+            $exifFixture = Join-Path $portable 'نمونه EXIF.jpg'
+            [System.IO.File]::WriteAllBytes($exifFixture,$jpegWithExif.ToArray())
+          } finally { $jpegWithExif.Dispose() }
+          $exifReport = Join-Path $portable 'گزارش EXIF.html'
+          & $cli $exifFixture $exifReport (Join-Path $portable 'tessdata')
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $exifReport)) { throw 'Packaged CLI EXIF fixture failed' }
+          $exifHtml = Get-Content $exifReport -Raw -Encoding UTF8
+          foreach ($expected in @('header-byte-offset=12','Make=Test','entry-byte-offset=22, value-byte-offset=50','Orientation=6','entry-byte-offset=34, value-byte-offset=42')) {
+            if (!$exifHtml.Contains($expected)) { throw "Packaged EXIF report missing provenance: $expected" }
+          }
+          $exifInputHash = (Get-FileHash $exifFixture -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (!$exifHtml.Contains($exifInputHash)) { throw 'Packaged EXIF report input SHA-256 mismatch' }
           $app = Start-Process -FilePath (Join-Path $portable 'SanadYar.exe') -WorkingDirectory $portable -PassThru
           try {
             if (!$app.WaitForInputIdle(15000)) { throw 'Native GUI did not initialize' }
