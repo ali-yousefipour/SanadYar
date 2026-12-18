@@ -1,6 +1,7 @@
 #include "document.hpp"
 #include "copy_move.hpp"
 #include "jpeg_dct.hpp"
+#include "pdf_forensics.hpp"
 #include "presentation.hpp"
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -344,7 +345,7 @@ Document inspect(const fs::path& path,const fs::path& tessdata,const fs::path& m
   control.checkpoint();
   auto info=q.getTrailer().getKey("/Info");
   if(info.isDictionary())for(auto key:{"/Creator","/Producer","/CreationDate","/ModDate"}){auto v=info.getKey(key);if(v.isString())d.notes.push_back(std::string("PDF metadata ")+key+": "+v.getUTF8Value());}
-  auto root=q.getRoot();if(root.hasKey("/AcroForm"))d.notes.push_back("PDF contains an AcroForm. Digital signatures are not cryptographically validated by this version.");
+  auto root=q.getRoot();inspectPdfForensics(q.getTrailer(),root,bytes,d.engine_results);
   if(q.getWarnings().size())d.notes.push_back("PDF parser emitted structural warnings; not proof of tampering.");
 #ifdef _WIN32
   pdfPages(d,bytes,ocr.get(),net.get(),budget,control);

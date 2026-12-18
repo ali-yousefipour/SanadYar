@@ -20,6 +20,10 @@ int main() {
     CHECK(describeFinding(sift).explanation.find("مبدأ را مشخص نمی‌کند") != std::string::npos);
     CHECK(engineDisplayName("jpeg-dct-histogram-periodicity").find("آزمایشی") != std::string::npos);
     CHECK(engineSummary("jpeg-exif-metadata").find("احراز نشده") != std::string::npos);
+    CHECK(engineDisplayName("pdf-revision-chain").find("بازنگری PDF") != std::string::npos);
+    CHECK(engineSummary("pdf-revision-chain").find("بازسازی نمی‌شوند") != std::string::npos);
+    CHECK(engineDisplayName("pdf-signature-byte-range").find("بایت امضای PDF") != std::string::npos);
+    CHECK(engineSummary("pdf-signature-byte-range").find("اعتبارسنجی نمی‌شود") != std::string::npos);
     CHECK(engineStatusLabel(EngineStatus::insufficient_input).find("کافی") != std::string::npos);
     CHECK(localizeNote("Editor-related string in JPEG APP1 metadata (not proof of forgery).")
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);

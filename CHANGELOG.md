@@ -1,5 +1,12 @@
 # Change log
 
+## PDF forensic audit — implementation in progress (2026-12-18)
+
+- Added bounded PDF `startxref`/`/Prev` revision-chain enumeration and numeric `/ByteRange` checks for reachable AcroForm signatures, preserving source-byte offsets and the original input hash.
+- Added Persian engine names and explanations. Reports explicitly state that ordinary saves can create revisions and that numeric range checks do not validate `/Contents`, CMS signatures, certificates or trust.
+- Added synthetic Windows integration fixtures for a second incremental revision, an in-bounds range with uncovered bytes and a malformed negative range; CI/build results are pending.
+- Research review: DocTamper and TruFor model benchmarks do not justify assuming transfer to Iranian scans; recent AIForge-Doc and EviForensics preprints reinforce out-of-distribution evaluation and evidence-grounded explanations. No model or dataset was imported.
+
 ## Stage 08 Preview — Persian forensic review workspace (2026-12-18)
 
 - Reworked the native Win32 window into a right-to-left review workspace with a document preview, page selector, technical-finding list, Persian per-finding explanation/limitation, and a distinct selected-region outline.

@@ -48,6 +48,8 @@ std::string engineDisplayName(std::string_view id) {
     if (id == "jpeg-quantization-tables") return "جدول‌های کوانتیزه‌سازی JPEG";
     if (id == "jpeg-exif-metadata") return "فرادادهٔ EXIF در JPEG";
     if (id == "jpeg-dct-histogram-periodicity") return "آمار تناوب ضرایب DCT در JPEG (آزمایشی)";
+    if (id == "pdf-revision-chain") return "زنجیرهٔ بازنگری PDF";
+    if (id == "pdf-signature-byte-range") return "ساختار محدودهٔ بایت امضای PDF";
     if (id == "noise") return "ناهمخوانی الگوی نویز";
     if (id == "chroma") return "ناهمخوانی رنگ موضعی";
     if (id == "jpeg-ela") return "ناهمخوانی بازفشرده‌سازی JPEG";
@@ -63,6 +65,10 @@ std::string engineSummary(std::string_view id) {
         return "چند فیلد منتخب EXIF و محل بایتی آن‌ها را استخراج می‌کند. فراداده احراز نشده است و می‌تواند حذف، تغییر یا از فایل دیگری کپی شده باشد.";
     if (id == "jpeg-dct-histogram-periodicity")
         return "یک آمارهٔ خام و بی‌واحد از تناوب ضرایب JPEG را ثبت می‌کند. این آماره classifier، آستانهٔ تصمیم یا احتمال جعل نیست.";
+    if (id == "pdf-revision-chain")
+        return "زنجیرهٔ محدود /Prev و محل startxref را از بایت‌های اصلی PDF ثبت می‌کند. ذخیرهٔ عادی، امضا یا افزودن توضیح هم می‌تواند بازنگری تازه بسازد؛ نسخه‌های قدیمی شیءها بازسازی نمی‌شوند.";
+    if (id == "pdf-signature-byte-range")
+        return "فقط آرایهٔ ByteRange امضاهای قابل‌دسترسی در AcroForm از نظر عددی و محدودهٔ بایت بررسی می‌شود. انطباق شکاف با /Contents، محتوای رمزنگاری‌شدهٔ امضا، گواهی، زنجیرهٔ اعتماد و هویت امضاکننده اعتبارسنجی نمی‌شود.";
     return "روش فنی، نتیجهٔ خام و محدودیت‌های آن را برای بازبینی ثبت می‌کند.";
 }
 
@@ -128,8 +134,6 @@ std::string localizeNote(std::string_view note) {
         return "نشانگر XMP در JPEG وجود دارد؛ مقدارهای فراداده احراز نشده‌اند.";
     if (note == "Editor-related string in JPEG APP1 metadata (not proof of forgery).")
         return "در بخشی از فرادادهٔ JPEG نامی مرتبط با نرم‌افزار ویرایش دیده شد؛ این به‌تنهایی نشانهٔ جعل نیست.";
-    if (note == "PDF contains an AcroForm. Digital signatures are not cryptographically validated by this version.")
-        return "PDF دارای فرم AcroForm است. امضای دیجیتال در این نسخه از نظر رمزنگاری اعتبارسنجی نمی‌شود.";
     if (note == "PDF parser emitted structural warnings; not proof of tampering.")
         return "مفسر PDF هشدار ساختاری ثبت کرده است؛ این هشدار به‌تنهایی دستکاری را ثابت نمی‌کند.";
     if (startsWith(note, "PDF metadata "))
