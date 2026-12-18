@@ -20,8 +20,7 @@
 #endif
 
 typedef struct sy_jpeg_dct_error {
-    struct jpeg_error_mgr manager;
-    jmp_buf jump;
+    jmp_buf* jump;
     char message[SY_JPEG_DCT_MESSAGE_CAPACITY];
     uint32_t warnings;
 } sy_jpeg_dct_error;
@@ -41,23 +40,26 @@ static void sy_copy_message(char destination[SY_JPEG_DCT_MESSAGE_CAPACITY], cons
     destination[index] = '\0';
 }
 
-static void sy_destroy_reader(struct jpeg_decompress_struct* decoder, sy_jpeg_dct_error* error) {
+static void sy_destroy_reader(struct jpeg_decompress_struct* decoder, struct jpeg_error_mgr* manager,
+                              jmp_buf* jump, sy_jpeg_dct_error* error) {
     if (decoder != NULL) {
         if (decoder->mem != NULL) jpeg_destroy_decompress(decoder);
         free(decoder);
     }
+    free(manager);
+    free(jump);
     free(error);
 }
 
 static void sy_jpeg_error_exit(j_common_ptr common) {
-    sy_jpeg_dct_error* error = (sy_jpeg_dct_error*)common->err;
+    sy_jpeg_dct_error* error = (sy_jpeg_dct_error*)common->client_data;
     (*common->err->format_message)(common, error->message);
-    longjmp(error->jump, 1);
+    longjmp(*error->jump, 1);
 }
 
 static void sy_jpeg_emit_message(j_common_ptr common, int message_level) {
     if (message_level < 0) {
-        sy_jpeg_dct_error* error = (sy_jpeg_dct_error*)common->err;
+        sy_jpeg_dct_error* error = (sy_jpeg_dct_error*)common->client_data;
         if (error->warnings < UINT32_MAX) ++error->warnings;
     }
 }
@@ -65,6 +67,8 @@ static void sy_jpeg_emit_message(j_common_ptr common, int message_level) {
 void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_size,
                                    sy_jpeg_dct_read_data* output) {
     struct jpeg_decompress_struct* decoder;
+    struct jpeg_error_mgr* manager;
+    jmp_buf* jump;
     sy_jpeg_dct_error* error;
     jvirt_barray_ptr* coefficient_arrays;
     JDIMENSION width;
@@ -83,21 +87,25 @@ void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_s
     }
 
     decoder = (struct jpeg_decompress_struct*)calloc(1U, sizeof(*decoder));
+    manager = (struct jpeg_error_mgr*)calloc(1U, sizeof(*manager));
+    jump = (jmp_buf*)malloc(sizeof(*jump));
     error = (sy_jpeg_dct_error*)calloc(1U, sizeof(*error));
-    if (decoder == NULL || error == NULL) {
+    if (decoder == NULL || manager == NULL || jump == NULL || error == NULL) {
         sy_copy_message(output->message, "Unable to allocate the bounded JPEG reader state.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
-    decoder->err = jpeg_std_error(&error->manager);
-    error->manager.error_exit = sy_jpeg_error_exit;
-    error->manager.emit_message = sy_jpeg_emit_message;
+    error->jump = jump;
+    decoder->client_data = error;
+    decoder->err = jpeg_std_error(manager);
+    manager->error_exit = sy_jpeg_error_exit;
+    manager->emit_message = sy_jpeg_emit_message;
 
-    if (setjmp(error->jump) != 0) {
+    if (setjmp(*jump) != 0) {
         output->warning_count = error->warnings;
         sy_copy_message(output->message, error->message[0] != '\0' ? error->message : "JPEG decoder error.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
@@ -106,14 +114,14 @@ void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_s
     if (jpeg_read_header(decoder, TRUE) != JPEG_HEADER_OK) {
         output->status = SY_JPEG_DCT_HEADER_UNAVAILABLE;
         sy_copy_message(output->message, "JPEG image header is unavailable to the coefficient reader.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
     if (decoder->data_precision != 8 || decoder->num_components <= 0) {
         output->status = SY_JPEG_DCT_UNSUPPORTED_LAYOUT;
         sy_copy_message(output->message, "Unsupported JPEG precision or component layout for DCT sampling.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
@@ -125,7 +133,7 @@ void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_s
         output->status = SY_JPEG_DCT_DIMENSIONS_EXCEED_LIMIT;
         sy_copy_message(output->message,
                         "JPEG raster dimensions exceed the 12000 px edge or 24 MP coefficient-reader limit.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
@@ -134,7 +142,7 @@ void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_s
         decoder->comp_info[0].height_in_blocks == 0U) {
         output->status = SY_JPEG_DCT_NO_COEFFICIENTS;
         sy_copy_message(output->message, "JPEG component 0 has no readable DCT coefficient blocks.");
-        sy_destroy_reader(decoder, error);
+        sy_destroy_reader(decoder, manager, jump, error);
         return;
     }
 
@@ -184,5 +192,5 @@ void sy_read_jpeg_dct_coefficients(const uint8_t* source, unsigned long source_s
     output->warning_count = error->warnings;
     jpeg_finish_decompress(decoder);
     output->status = SY_JPEG_DCT_SUCCESS;
-    sy_destroy_reader(decoder, error);
+    sy_destroy_reader(decoder, manager, jump, error);
 }
