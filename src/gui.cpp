@@ -25,14 +25,17 @@ namespace {
 constexpr int OPEN = 100, SAVE = 101, PAGE = 102, OVERLAY = 103, FINDINGS = 104, CANCEL = 105, BARCODE_REPORT = 106;
 constexpr int TRAINING = 107, ZOOM_IN = 108, ZOOM_OUT = 109, ZOOM_FIT = 110, ZOOM_ACTUAL = 111;
 constexpr int TRAIN_LABEL = 112, TRAIN_REGION = 113, TRAIN_UNDO = 114, TRAIN_SET = 115, TRAIN_SAVE = 116;
+constexpr int MENU_OPEN = 200, MENU_SAVE = 201, MENU_CANCEL = 202, MENU_EXIT = 203;
+constexpr int MENU_TRAINING = 210, MENU_ZOOM_IN = 211, MENU_ZOOM_OUT = 212, MENU_ZOOM_FIT = 213, MENU_ZOOM_ACTUAL = 214;
+constexpr int MENU_HELP = 220, MENU_ABOUT = 221;
 constexpr UINT DONE = WM_APP + 1, PROGRESS = WM_APP + 2;
-constexpr COLORREF APP_BACKGROUND = RGB(243, 246, 250);
-constexpr COLORREF PANEL_BORDER = RGB(220, 226, 234);
-constexpr COLORREF MUTED_TEXT = RGB(78, 91, 108);
+constexpr COLORREF APP_BACKGROUND = RGB(248, 250, 252);
+constexpr COLORREF PANEL_BORDER = RGB(226, 232, 240);
+constexpr COLORREF MUTED_TEXT = RGB(71, 85, 105);
 constexpr COLORREF TRAINING_COLOR = RGB(153, 27, 27);
 constexpr COLORREF MARK_COLOR = RGB(191, 131, 38);
 constexpr COLORREF NOISE_CONTEXT_COLOR = RGB(96, 119, 139);
-constexpr COLORREF SELECTED_COLOR = RGB(37, 99, 235);
+constexpr COLORREF SELECTED_COLOR = RGB(3, 105, 161);
 
 HWND mainWindow{}, openBtn{}, saveBtn{}, trainingBtn{}, combo{}, overlay{}, barcodeReport{}, headerTitle{}, headerSubtitle{};
 HWND fileInfo{}, findingHeading{}, findingsList{}, detailHeading{}, detail{};
@@ -243,7 +246,7 @@ void showTraining(HWND window) {
     EnableWindow(trainingRegionBtn, TRUE);
     EnableWindow(trainingUndoBtn, !trainingRegionsByPage[index].empty());
     EnableWindow(trainingSaveBtn, TRUE);
-    SetWindowTextW(trainingRegionBtn, drawingRegion ? L"لغو کشیدن کادر" : L"افزودن ناحیهٔ جعل");
+    SetWindowTextW(trainingRegionBtn, drawingRegion ? L"لغو رسم کادر" : L"رسم کادر ناحیهٔ دستکاری");
     InvalidateRect(window, nullptr, FALSE);
 }
 
@@ -388,6 +391,52 @@ RECT inspectorRect(HWND window) {
     return RECT{right - margin - side, scale(112), right - margin, bottom - scale(56)};
 }
 
+HMENU createAppMenu() {
+    const auto menu = CreateMenu();
+    const auto fileMenu = CreatePopupMenu();
+    AppendMenuW(fileMenu, MF_STRING, MENU_OPEN, L"باز کردن تصویر یا سند…\tCtrl+O");
+    AppendMenuW(fileMenu, MF_STRING, MENU_SAVE, L"ذخیرهٔ گزارش…\tCtrl+S");
+    AppendMenuW(fileMenu, MF_STRING, MENU_CANCEL, L"لغو عملیات\tEsc");
+    AppendMenuW(fileMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(fileMenu, MF_STRING, MENU_EXIT, L"خروج");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fileMenu), L"پرونده");
+
+    const auto viewMenu = CreatePopupMenu();
+    AppendMenuW(viewMenu, MF_STRING, MENU_TRAINING, L"آموزش و ثبت برچسب");
+    AppendMenuW(viewMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(viewMenu, MF_STRING, MENU_ZOOM_IN, L"بزرگ‌تر کردن پیش‌نمایش\tCtrl++");
+    AppendMenuW(viewMenu, MF_STRING, MENU_ZOOM_OUT, L"کوچک‌تر کردن پیش‌نمایش\tCtrl+-");
+    AppendMenuW(viewMenu, MF_STRING, MENU_ZOOM_FIT, L"جا دادن در قاب\tCtrl+0");
+    AppendMenuW(viewMenu, MF_STRING, MENU_ZOOM_ACTUAL, L"اندازهٔ ۱:۱ پیش‌نمایش\tCtrl+1");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(viewMenu), L"نمایش");
+
+    const auto helpMenu = CreatePopupMenu();
+    AppendMenuW(helpMenu, MF_STRING, MENU_HELP, L"راهنمای استفاده\tF1");
+    AppendMenuW(helpMenu, MF_STRING, MENU_ABOUT, L"دربارهٔ سندیار");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(helpMenu), L"راهنما");
+    return menu;
+}
+
+void showHelp(HWND window) {
+    constexpr wchar_t help[] =
+        L"راهنمای سندیار\r\n\r\n"
+        L"۱) تحلیل: از «پرونده > باز کردن» تصویر یا PDF را انتخاب کنید. پردازش روی همین دستگاه انجام می‌شود. از فهرست صفحه‌ها و یافته‌ها برای مرور استفاده کنید. کادرهای overlay محل سرنخ فنی‌اند، نه حکم جعل.\r\n\r\n"
+        L"۲) نمایش: با چرخ ماوس یا Ctrl+± بزرگ‌نمایی کنید؛ تصویر بزرگ‌شده را با کشیدن ماوس یا کلیدهای جهت جابه‌جا کنید. Ctrl+0 تصویر را در قاب جا می‌دهد و Ctrl+1 مقیاس ۱:۱ پیکسل‌های پیش‌نمایش را نشان می‌دهد.\r\n\r\n"
+        L"۳) ثبت نمونه و ناحیه: «آموزش و توسعه» را باز کنید و برچسب صفحه را انتخاب کنید. برای رسم کادر، برچسب «سند دستکاری‌شده» را بگذارید، «رسم کادر ناحیهٔ دستکاری» را بزنید و روی پیش‌نمایش از گوشهٔ اول تا گوشهٔ مقابل بکشید. با کلیدهای جهت کادر را جابه‌جا کنید؛ Shift+جهت اندازه را تغییر می‌دهد؛ Enter ثبت و Esc لغو می‌کند. «حذف آخرین کادر» برای بازگشت است. اگر ناحیهٔ مشخصی ندارید، برچسب سالم یا نامشخص را انتخاب کنید و کادر نکشید.\r\n\r\n"
+        L"۴) «ثبت برچسب این صفحه» رکورد را به فایل JSONL محلی می‌افزاید. این کار فقط دادهٔ نمونه را ذخیره می‌کند و مدل تشخیص را آموزش یا تغییر نمی‌دهد. فایل اصلی دست‌نخورده می‌ماند.\r\n\r\n"
+        L"۵) گزارش: «ذخیرهٔ گزارش» خروجی HTML می‌سازد. متن و هش QR/بارکد حساس‌اند و فقط با انتخاب گزینهٔ مربوط به گزارش افزوده می‌شوند. گزارش و OCR را محرمانه نگه دارید.\r\n\r\n"
+        L"تفسیر: نشانگرها سرنخ فنی هستند؛ فشرده‌سازی، اسکن، نور و محتوای تکراری می‌توانند نتیجه را تغییر دهند. نبودن نشانگر، اصالت را ثابت نمی‌کند. جزئیات ورودی‌ها، محدودیت‌ها و روش‌ها در راهنمای کامل همراه برنامه آمده است.";
+    MessageBoxW(window, help, L"راهنمای استفاده | سندیار", MB_OK | MB_ICONINFORMATION);
+}
+
+void showAbout(HWND window) {
+    MessageBoxW(window,
+        L"سندیار | میز تحلیل جرم‌شناسی دیجیتال تصویر و سند\r\nنسخهٔ Preview — ابزار غربالگری کارشناسی، نه صدور حکم قطعی\r\n\r\n"
+        L"برنامه‌نویس: علی یوسفی‌پور\r\nوب‌سایت: yousefipour.ir\r\nتلفن همراه: 09120727133\r\n\r\n"
+        L"تحلیل به‌صورت محلی انجام می‌شود. هر نتیجه باید همراه محدودیت همان روش و بازبینی کارشناس تفسیر شود.",
+        L"دربارهٔ سندیار", MB_OK | MB_ICONINFORMATION);
+}
+
 RECT canvasRect(HWND window) {
     RECT rc{};
     GetClientRect(window, &rc);
@@ -426,14 +475,13 @@ void layout(HWND window) {
     const int panelHeight = panelBottom - panelTop;
     if (trainingMode) {
         const int rowTop = panelTop + scale(140);
-        const int half = (contentWidth - scale(8)) / 2;
         MoveWindow(trainingLabel, panelLeft + inner, rowTop, contentWidth, scale(36), TRUE);
-        MoveWindow(trainingRegionBtn, panelLeft + inner, rowTop + scale(44), half, scale(36), TRUE);
-        MoveWindow(trainingUndoBtn, panelLeft + inner + half + scale(8), rowTop + scale(44), half, scale(36), TRUE);
-        MoveWindow(trainingSetBtn, panelLeft + inner, rowTop + scale(88), contentWidth, scale(36), TRUE);
-        MoveWindow(trainingSaveBtn, panelLeft + inner, rowTop + scale(132), contentWidth, scale(38), TRUE);
-        MoveWindow(detailHeading, panelLeft + inner, rowTop + scale(182), contentWidth, scale(25), TRUE);
-        const int detailTop = rowTop + scale(212);
+        MoveWindow(trainingRegionBtn, panelLeft + inner, rowTop + scale(44), contentWidth, scale(36), TRUE);
+        MoveWindow(trainingUndoBtn, panelLeft + inner, rowTop + scale(88), contentWidth, scale(36), TRUE);
+        MoveWindow(trainingSetBtn, panelLeft + inner, rowTop + scale(132), contentWidth, scale(36), TRUE);
+        MoveWindow(trainingSaveBtn, panelLeft + inner, rowTop + scale(176), contentWidth, scale(38), TRUE);
+        MoveWindow(detailHeading, panelLeft + inner, rowTop + scale(226), contentWidth, scale(25), TRUE);
+        const int detailTop = rowTop + scale(256);
         MoveWindow(detail, panelLeft + inner, detailTop, contentWidth,
                    std::max(scale(70), panelBottom - inner - detailTop), TRUE);
         ShowWindow(findingsList, SW_HIDE);
@@ -839,6 +887,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_CREATE: {
         mainWindow = window;
+        SetMenu(window, createAppMenu());
         currentDpi = dpiForWindow(window);
         backgroundBrush = CreateSolidBrush(APP_BACKGROUND);
         cardBrush = CreateSolidBrush(GetSysColor(COLOR_WINDOW));
@@ -883,7 +932,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         SendMessageW(trainingLabel, CB_ADDSTRING, 0, LPARAM(L"نامشخص / نیازمند بررسی"));
         SendMessageW(trainingLabel, CB_SETCURSEL, 2, 0);
         for (auto h : {zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn}) EnableWindow(h, FALSE);
-        trainingRegionBtn = control(window, L"BUTTON", L"افزودن ناحیهٔ جعل",
+        trainingRegionBtn = control(window, L"BUTTON", L"رسم کادر ناحیهٔ دستکاری",
                                     BS_PUSHBUTTON | WS_TABSTOP, TRAIN_REGION);
         trainingUndoBtn = control(window, L"BUTTON", L"حذف آخرین کادر",
                                   BS_PUSHBUTTON | WS_TABSTOP, TRAIN_UNDO);
@@ -1083,6 +1132,22 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         }
         break;
     case WM_COMMAND:
+        if (HIWORD(wParam) == 0 || HIWORD(wParam) == 1) {
+            switch (LOWORD(wParam)) {
+            case MENU_OPEN: SendMessageW(window, WM_COMMAND, MAKEWPARAM(OPEN, 1), 0); return 0;
+            case MENU_SAVE: SendMessageW(window, WM_COMMAND, MAKEWPARAM(SAVE, 1), 0); return 0;
+            case MENU_CANCEL: SendMessageW(window, WM_COMMAND, MAKEWPARAM(CANCEL, 1), 0); return 0;
+            case MENU_EXIT: DestroyWindow(window); return 0;
+            case MENU_TRAINING: SendMessageW(window, WM_COMMAND, MAKEWPARAM(TRAINING, 1), 0); return 0;
+            case MENU_ZOOM_IN: SendMessageW(window, WM_COMMAND, MAKEWPARAM(ZOOM_IN, 1), 0); return 0;
+            case MENU_ZOOM_OUT: SendMessageW(window, WM_COMMAND, MAKEWPARAM(ZOOM_OUT, 1), 0); return 0;
+            case MENU_ZOOM_FIT: SendMessageW(window, WM_COMMAND, MAKEWPARAM(ZOOM_FIT, 1), 0); return 0;
+            case MENU_ZOOM_ACTUAL: SendMessageW(window, WM_COMMAND, MAKEWPARAM(ZOOM_ACTUAL, 1), 0); return 0;
+            case MENU_HELP: showHelp(window); return 0;
+            case MENU_ABOUT: showAbout(window); return 0;
+            default: break;
+            }
+        }
         if (LOWORD(wParam) == TRAINING && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
             if (busy) {
                 SetWindowTextW(footerStatus, L"حالت آموزش پس از پایان تحلیل در دسترس است.");
@@ -1387,6 +1452,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         {FVIRTKEY | FCONTROL, VK_OEM_MINUS, ZOOM_OUT},
         {FVIRTKEY | FCONTROL, '0', ZOOM_FIT},
         {FVIRTKEY | FCONTROL, '1', ZOOM_ACTUAL},
+        {FVIRTKEY, VK_F1, MENU_HELP},
         {FVIRTKEY, VK_ESCAPE, CANCEL},
     };
     const auto accelerators = CreateAcceleratorTableW(acceleratorEntries, static_cast<int>(std::size(acceleratorEntries)));
