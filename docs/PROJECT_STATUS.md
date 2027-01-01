@@ -1,5 +1,12 @@
 # وضعیت سندیار — 2026-12-18
 
+## آخرین وضعیت — 2027-01-01
+
+- رابط منوهای فارسی، راهنمای F1، «دربارهٔ سندیار»، نام‌گذاری روشن‌تر کادر دستکاری و چیدمان تمام‌عرض کنترل‌های آموزش در PR [#18](https://github.com/ali-yousefipour/SanadYar/pull/18) ادغام شد؛ تگ Preview [`v0.1.0-preview.39daffe8906c2fc9d2b5d539df4e4260480ed0cb`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.39daffe8906c2fc9d2b5d539df4e4260480ed0cb) به commit `39daffe8906c2fc9d2b5d539df4e4260480ed0cb` اشاره می‌کند.
+- [Run #107](https://github.com/ali-yousefipour/SanadYar/actions/runs/53166260095) روی main موفق شد: Core برابر ۴/۴، Windows برابر ۷/۷، ساخت Release، OCR فارسی، CLI بسته و lifecycle پنجره؛ مرحلهٔ انتشار هم موفق بود.
+- بستهٔ منتشرشده با حجم 25,205,083 بایت دانلود شد؛ digest GitHub و `SHA256SUMS.txt` و SHA-256 محاسبه‌شده همگی `ba8b4e16ce762a982f38beb93099024b12f1c62bf2092fdb1c2cabecf357f601` هستند.
+- CI چرخهٔ عمر پنجره را تأیید می‌کند؛ کلیک تعاملی روی منوها و گشودن پنجره‌های راهنما/درباره جداگانه در UI runner خودکار نشده است. اعتبارسنجی میدانی موتور، کالیبراسیون و پیاده‌سازی C2PA/AI همچنان بازند.
+
 ## مشاهدهٔ محلی بعدی — 2027-01-01
 
 - شاخهٔ `codex/offline-qr-barcode-evidence-20261218` اکنون commit `413f0bc3f663a47fc84c4a00966e39317a0ce027` را دارد. تغییرهای پیشین WIP بررسی شدند، دو خطای MSVC با بازخورد CI رفع شدند و شاخه به origin push شد.
