@@ -2,6 +2,11 @@
 
 ## آخرین وضعیت — 2027-01-01
 
+- PR [#20](https://github.com/ali-yousefipour/SanadYar/pull/20) در commit `af7820515c0fd1deac7d7c6ef74f3c2dacb93841` ادغام شد. مقایسهٔ گروهی پایه برای ۲ تا ۳۲ تصویر از CLI گزارش خام SHA-256، EXIF منتخب، dHash و DQT می‌سازد؛ خوشه‌بندی/outlier، PRNU یا داوری جعل را انجام نمی‌دهد.
+- [Run #112](https://github.com/ali-yousefipour/SanadYar/actions/runs/53198674232) روی main موفق شد: Core CTest چهار از چهار، Windows CTest هفت از هفت، Portable CLI smoke برای مقایسهٔ دو فایل تکراری و OCR/GUI lifecycle؛ job انتشار هم پاس شد.
+- Preview [`v0.1.0-preview.af7820515c0fd1deac7d7c6ef74f3c2dacb93841`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.af7820515c0fd1deac7d7c6ef74f3c2dacb93841) منتشر شد. ZIP با حجم 25,214,174 بایت دانلود و بررسی شد؛ SHA-256 فایل، `SHA256SUMS.txt` و digest ثبت‌شدهٔ GitHub برابر `6240d878865b3f785a1de38ec1aba25d62e844ce4db3e149fffebaef9e352349` است.
+- قابلیت مجموعه فقط در CLI است؛ منوی GUI، تعیین outlier، PRNU، AI معتبر، C2PA و ارزیابی میدانی مستقل همچنان بازند.
+
 - رابط منوهای فارسی، راهنمای F1، «دربارهٔ سندیار»، نام‌گذاری روشن‌تر کادر دستکاری و چیدمان تمام‌عرض کنترل‌های آموزش در PR [#18](https://github.com/ali-yousefipour/SanadYar/pull/18) ادغام شد؛ تگ Preview [`v0.1.0-preview.39daffe8906c2fc9d2b5d539df4e4260480ed0cb`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.39daffe8906c2fc9d2b5d539df4e4260480ed0cb) به commit `39daffe8906c2fc9d2b5d539df4e4260480ed0cb` اشاره می‌کند.
 - [Run #107](https://github.com/ali-yousefipour/SanadYar/actions/runs/53166260095) روی main موفق شد: Core برابر ۴/۴، Windows برابر ۷/۷، ساخت Release، OCR فارسی، CLI بسته و lifecycle پنجره؛ مرحلهٔ انتشار هم موفق بود.
 - بستهٔ منتشرشده با حجم 25,205,083 بایت دانلود شد؛ digest GitHub و `SHA256SUMS.txt` و SHA-256 محاسبه‌شده همگی `ba8b4e16ce762a982f38beb93099024b12f1c62bf2092fdb1c2cabecf357f601` هستند.

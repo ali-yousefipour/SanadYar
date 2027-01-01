@@ -1,5 +1,13 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
+## Stage 12 — مقایسهٔ گروهی پایه از CLI (PR #20)
+
+- PR [#20](https://github.com/ali-yousefipour/SanadYar/pull/20) با squash در commit `af7820515c0fd1deac7d7c6ef74f3c2dacb93841` ادغام شد. API گروه ۲ تا ۳۲ ورودی را می‌پذیرد، نام فایل را بدون مسیر کامل نگه می‌دارد، و خطای یک فایل را از سایر ردیف‌ها جدا می‌کند.
+- `document_integration` روی JPEGهای مصنوعی EXIF، metadata منتخب، DQT، SHA-256 تکراری، dHash، خروجی HTML، عدم نشت مسیر، حذف OCR/GPS، و سقف/حداقل تعداد فایل را بررسی کرد.
+- [Run #112](https://github.com/ali-yousefipour/SanadYar/actions/runs/53198674232): Core CTest چهار از چهار و Windows CTest هفت از هفت گذشت؛ Release build، package CLI smoke روی دو PNG تکراری، گزارش hash برابر و caveatهای dHash، OCR فارسی/انگلیسی و lifecycle پنجره نیز موفق بودند.
+- Preview [`v0.1.0-preview.af7820515c0fd1deac7d7c6ef74f3c2dacb93841`](https://github.com/ali-yousefipour/SanadYar/releases/tag/v0.1.0-preview.af7820515c0fd1deac7d7c6ef74f3c2dacb93841) Portable ZIP برابر 25,214,174 بایت منتشر کرد. فایل دریافت‌شده با `SHA256SUMS.txt` و digest GitHub تطبیق کرد: `6240d878865b3f785a1de38ec1aba25d62e844ce4db3e149fffebaef9e352349`.
+- این آزمون‌های مصنوعی، صحت مقایسهٔ داده‌های fixture و مسیر اجرا را می‌سنجند؛ خوشه‌بندی، تشخیص outlier، PRNU، تطبیق صحنه، نرخ خطای میدانی یا دقت جعل را ارزیابی نمی‌کنند. این قابلیت در GUI نیست.
+
 ## Stage 10 — زوم، annotation محلی و preview 2048 (PR #17)
 
 - [Run #103](https://github.com/ali-yousefipour/SanadYar/actions/runs/53163270510)، head `413f0bc3f663a47fc84c4a00966e39317a0ce027`: Core CTest برابر ۴/۴ و Windows CTest برابر ۷/۷ گذشت؛ MSVC Release build، بسته‌بندی portable، CLI/OCR فارسی/گزارش، provenance EXIF و lifecycle پنجرهٔ بومی موفق شدند.
