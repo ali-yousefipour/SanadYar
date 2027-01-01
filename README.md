@@ -29,6 +29,7 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 Run `build/Release/SanadYar.exe`. Keep `SanadYar-worker.exe` and the runtime DLLs beside the GUI and CLI. Put `fas.traineddata` and `eng.traineddata` in a `tessdata` directory beside them. CI builds the portable zip with the worker, runtime DLLs and OCR data; the release gate requires both core and Windows jobs.
 CLI: `SanadYar-cli.exe input.pdf report.html [tessdata-dir] [model.onnx] [--include-sensitive-barcode-data]`. پرچم آخر، پیش‌نمایش متن و هش QR/بارکد را که ممکن است حساس باشند در گزارش درج می‌کند؛ پیش‌فرض هر دو حذف هستند.
+مقایسهٔ آفلاین گروهیِ پایه از CLI: `SanadYar-cli.exe --compare new-report.html image-a.jpg image-b.jpg [image3 ...]` (۲ تا ۳۲ ورودی). این مسیر در GUI ارائه نشده است. گزارش مقادیر خام SHA-256، EXIF منتخب، dHash و DQT را کنار هم می‌گذارد؛ outlier، PRNU، تطبیق صحنه یا حکم جعل/اصالت ندارد. راهنمای گام‌به‌گام و محدودیت‌ها در `docs/USER_GUIDE.md` است.
 Report path must be new. No upload, telemetry, database or external API.
 
 Core-only Linux:
