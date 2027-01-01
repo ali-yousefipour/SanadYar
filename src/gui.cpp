@@ -821,8 +821,10 @@ void beginKeyboardRegion(HWND window) {
     if (!currentDocument || pageIndex() >= currentDocument->previews.size()) return;
     const auto visible = visiblePreviewRect(window, currentDocument->previews[pageIndex()]);
     if (visible.right <= visible.left || visible.bottom <= visible.top) return;
-    const int width = std::min(scale(96), std::max(scale(8), (visible.right - visible.left) / 4));
-    const int height = std::min(scale(64), std::max(scale(8), (visible.bottom - visible.top) / 4));
+    const int visibleWidth = static_cast<int>(visible.right - visible.left);
+    const int visibleHeight = static_cast<int>(visible.bottom - visible.top);
+    const int width = std::min(scale(96), std::max(scale(8), visibleWidth / 4));
+    const int height = std::min(scale(64), std::max(scale(8), visibleHeight / 4));
     const int centerX = (visible.left + visible.right) / 2;
     const int centerY = (visible.top + visible.bottom) / 2;
     dragStart = clampPoint(POINT{centerX - width / 2, centerY - height / 2}, visible);
