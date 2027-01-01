@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "group_analysis.hpp"
 #include "jpeg_dct.hpp"
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -242,6 +243,19 @@ int main(){
  auto bigExifDoc=sy::inspect(bigExifPath);CHECK(bigExifDoc.engine_results[1].status==sy::EngineStatus::analyzed);
  CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Make=Acme")!=std::string::npos&&item.find("entry-byte-offset=46")!=std::string::npos&&item.find("value-byte-offset=134")!=std::string::npos;}));
  CHECK(std::any_of(bigExifDoc.engine_results[1].evidence.begin(),bigExifDoc.engine_results[1].evidence.end(),[](const auto& item){return item.find("Orientation=6")!=std::string::npos&&item.find("entry-byte-offset=70")!=std::string::npos&&item.find("value-byte-offset=78")!=std::string::npos;}));
+ auto duplicateExifPath=base/"copy-of-exif.jpg";fs::copy_file(littleExifPath,duplicateExifPath);
+ auto group=sy::compareGroup({littleExifPath,bigExifPath,duplicateExifPath});
+ CHECK(group.images.size()==3&&group.images[0].hash==littleExifDoc.hash&&group.images[1].hash==bigExifDoc.hash);
+ CHECK(group.images[0].filename==littleExifPath.filename().string()&&group.images[0].filename.find(base.string())==std::string::npos);
+ CHECK(std::any_of(group.images[0].metadata.begin(),group.images[0].metadata.end(),[](const auto& field){return field.first=="Make"&&field.second=="Acme";}));
+ CHECK(group.images[0].difference_hash.has_value()&&group.images[1].difference_hash==group.images[0].difference_hash);
+ CHECK(!group.images[0].jpeg_quantization.empty());
+ auto groupHtml=sy::groupReport(group);CHECK(groupHtml.find("تفسیر کارشناسی لازم است")!=std::string::npos);
+ CHECK(groupHtml.find("SHA-256 برابر")!=std::string::npos&&groupHtml.find("GPS را استخراج")!=std::string::npos);
+ CHECK(groupHtml.find(base.string())==std::string::npos&&groupHtml.find("GPSLatitude=")==std::string::npos);
+ refused=false;try{(void)sy::compareGroup({littleExifPath});}catch(const std::runtime_error&){refused=true;}CHECK(refused);
+ std::vector<fs::path> tooMany(33,littleExifPath);refused=false;try{(void)sy::compareGroup(tooMany);}catch(const std::runtime_error&){refused=true;}CHECK(refused);
+ auto groupOutput=base/"group-report.html";sy::saveReport(groupOutput,groupHtml);CHECK(fs::file_size(groupOutput)==groupHtml.size());
  auto malformedExifBytes=littleExifBytes;malformedExifBytes[16]=0xf8;malformedExifBytes[17]=0xff;malformedExifBytes[18]=0xff;malformedExifBytes[19]=0xff;
  auto malformedExifPath=base/"exif-malformed.jpg";{std::ofstream f(malformedExifPath,std::ios::binary);CHECK(bool(f.write(reinterpret_cast<const char*>(malformedExifBytes.data()),static_cast<std::streamsize>(malformedExifBytes.size()))));}
  auto malformedExif=sy::inspect(malformedExifPath);CHECK(malformedExif.engine_results[1].status==sy::EngineStatus::insufficient_input);

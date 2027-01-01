@@ -1,4 +1,5 @@
 #include "document.hpp"
+#include "group_analysis.hpp"
 #include <iostream>
 #ifdef _WIN32
 #include <winrt/base.h>
@@ -7,6 +8,24 @@
 #endif
 namespace fs=std::filesystem;
 int run(const std::vector<fs::path>& args){
+ if(args.size()>1&&(args[1]==fs::path("--help")||args[1]==fs::path("-h"))){
+  std::cout<<"Usage: SanadYar-cli <document> <new-report.html> [tessdata-dir] [model.onnx] [--include-sensitive-barcode-data]\n"
+             "       SanadYar-cli --compare <new-report.html> <image1> <image2> [image3 ...]\n";
+  return 0;
+ }
+ if(args.size()>1&&args[1]==fs::path("--compare")){
+  if(args.size()<5||args.size()>35){std::cerr<<"Usage: SanadYar-cli --compare <new-report.html> <image1> <image2> [up to 32 images]\n";return 2;}
+  try{
+   std::vector<fs::path> inputs(args.begin()+3,args.end());
+   auto group=sy::compareGroup(inputs,fs::absolute(args[0]).parent_path()/"tessdata");
+   sy::saveReport(args[2],sy::groupReport(group));
+   std::cout<<"Compared "<<inputs.size()<<" files. Report written; indicators require expert review.\n";return 0;
+  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
+#ifdef _WIN32
+  catch(const winrt::hresult_error& e){std::cerr<<winrt::to_string(e.message())<<"\n";return 1;}
+#endif
+  catch(...){std::cerr<<"Group comparison failed\n";return 1;}
+ }
  bool includeSensitiveBarcodePayload=false;std::vector<fs::path> positional;positional.reserve(args.size());
  for(const auto& arg:args){if(arg==fs::path("--include-sensitive-barcode-data"))includeSensitiveBarcodePayload=true;else positional.push_back(arg);}
  if(positional.size()<3||positional.size()>5){std::cerr<<"Usage: SanadYar-cli <document> <new-report.html> [tessdata-dir] [model.onnx] [--include-sensitive-barcode-data]\n";return 2;}

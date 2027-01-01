@@ -149,6 +149,13 @@ jobs:
           $qrPayloadHash = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($qrPayload))).ToLowerInvariant()
           if ($qrDefaultHtml.Contains('https://example.test/') -or $qrDefaultHtml.Contains($qrPayloadHash)) { throw 'Default packaged report exposed sensitive QR payload data' }
           if (!$qrDefaultHtml.Contains('پیش‌نمایش متن و هش payload در این گزارش درج نشده')) { throw 'Default packaged report omitted the QR privacy notice' }
+          $groupCopy = Join-Path $portable 'نسخه دوم QR.png'
+          Copy-Item -LiteralPath $qrFixture -Destination $groupCopy
+          $groupReport = Join-Path $portable 'گزارش مقایسه گروه.html'
+          & $cli '--compare' $groupReport $qrFixture $groupCopy
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path $groupReport)) { throw 'Packaged CLI group comparison failed' }
+          $groupHtml = Get-Content $groupReport -Raw -Encoding UTF8
+          if (!$groupHtml.Contains('گزارش تحلیل تطبیقی تصاویر') -or !$groupHtml.Contains('SHA-256 برابر') -or !$groupHtml.Contains('dHash فقط')) { throw 'Packaged group report omitted the duplicate comparison or its limitations' }
           $optInReport = Join-Path $portable 'گزارش با متن QR.html'
           & $cli $qrFixture $optInReport (Join-Path $portable 'tessdata') '--include-sensitive-barcode-data'
           if ($LASTEXITCODE -ne 0 -or !(Test-Path $optInReport)) { throw 'Packaged CLI rejected the explicit sensitive-payload option' }
