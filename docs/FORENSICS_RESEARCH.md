@@ -58,6 +58,17 @@
 4. نتایج clean, JPEG, resize, crop, screenshot, print-scan و unseen-generator را تفکیک کن؛ unknown و not-applicable را هم شمارش کن.
 5. اجرای CPU و حافظه را از همان build/weights hash و PC واقعی ثبت کن؛ تا آن زمان تمام جدول‌های عملکردی «اندازه‌گیری‌نشده» باقی بمانند.
 
+## مسیر ارتقای حرفه‌ای موتور
+
+مرور دوبارهٔ منابع اولیه در ۲۰۲۷-۰۱-۰۱ این ترتیب را پیشنهاد می‌کند؛ این‌ها برنامهٔ مهندسی‌اند و هنوز قابلیت محصول محسوب نمی‌شوند:
+
+1. **ردیابی منشأ به‌صورت لایهٔ مستقل**: C2PA را با نتیجه‌های جداگانهٔ manifest موجود/ناموجود، امضای معتبر/نامعتبر، binding محتوا، زنجیرهٔ اعتماد و trust store پیاده کنید. هیچ پاسخ «ناموجود»ی نباید به‌عنوان جعل گزارش شود؛ اعتبار رمزنگاری هم درستی محتوای تصویر را تضمین نمی‌کند. ارزیابی امنیت/حریم خصوصی و به‌روزرسانی trust store قبل از توزیع لازم است.
+2. **localization چندسرنخی با baseline بازتولیدپذیر**: روش‌های کلاسیک فعلی را حفظ کنید و TruFor را فقط baseline پژوهشی تحت مجوز مجاز بسنجید. SAFIRE (AAAI 2025) نقطه/ناحیه‌محور و چندمنشأ را هدف می‌گیرد، اما مخزن کد/مدل/داده و حقوق تجاری باید جداگانه بررسی شود؛ فعلاً دلیل کافی برای افزودن dependency یا وزن آن وجود ندارد. خروجی نقشه، reliability، پوشش و ناحیهٔ نامطمئن باید جدا باشند.
+3. **benchmark مقاوم در برابر گمراه‌کننده‌های واقعی**: پروتکل NIST OpenMFC و جداسازی سند/دستگاه/مولد را مبنا قرار دهید؛ patchهای یک سند در چند split نیفتند. نویز، لوگو/مهر، متن، JPEG مجدد، resize، crop، screenshot و print-scan را آزمون کنید. image-level و pixel-level را جدا با PR/ROC، FPR ثابت، IoU/F1، calibration و فاصلهٔ اطمینان گزارش کنید.
+4. **حفاظت عملیاتی محصول**: اگر مدل پذیرفته شد، وزن دارای مجوز را pin/hash کنید، parity خروجی PyTorch/ONNX را بسنجید، inference را پشت سقف زمان/RAM و worker جدا نگه دارید، hash ورودی و نسخهٔ مدل/تنظیمات را در گزارش ثبت کنید، و پیش‌فرض را «شواهد ناکافی» نگه دارید.
+
+تا زمانی که مرحلهٔ ۳ با دادهٔ مجاز اجرا نشده، بهبود معماری یا نتیجهٔ synthetic به‌تنهایی مجوز ادعای دقت بالاتر نیست. NIST OpenMFC مجموعه/دوره‌های دسترسی‌محور دارد؛ عمومی‌بودن صفحهٔ ارزیابی به معنای مجوز آزاد توزیع داده نیست.
+
 ## منابع
 
 - [TruFor: مقالهٔ CVPR 2023 و صفحهٔ پیاده‌سازی رسمی](https://github.com/grip-unina/TruFor) — ادعای مقاله دربارهٔ localization/reliability و متن مجوز مخزن.
@@ -67,6 +78,9 @@
 - [C2PA C++ binding](https://github.com/contentauth/c2pa-cpp) و [Rust SDK](https://github.com/contentauth/c2pa-rs) — گزینه‌های runtime برای بررسی آفلاین.
 - [ExifTool](https://github.com/exiftool/exiftool) و [Exiv2](https://github.com/Exiv2/exiv2) — دامنهٔ فرمت و مجوز upstream.
 - [TruFor CVPR 2023](https://arxiv.org/abs/2212.10957)، [C2PA specification 2.5](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html).
+- [SAFIRE: Segment Any Forged Image Region, AAAI 2025](https://arxiv.org/abs/2412.08197) و [مخزن رسمی](https://github.com/mjkwon2021/SAFIRE) — localization نقطه‌محور و تفکیک نواحی چندمنشأ؛ شرایط مجوز هر جزء را قبل از استفاده بررسی کنید.
+- [NIST OpenMFC](https://mfc.nist.gov/) — ارزیابی detection/localization در محیط‌های متنوع؛ شروط دوره/داده باید جدا رعایت شوند.
+- [توضیح رسمی C2PA](https://spec.c2pa.org/specifications/specifications/1.3/explainer/Explainer.html) — منشأ کمک‌کننده است، اما به‌تنهایی حقیقت یا دقت محتوا را تعیین نمی‌کند.
 
 ## کارهای انجام‌نشدهٔ پژوهش
 
