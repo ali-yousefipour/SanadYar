@@ -28,7 +28,7 @@ public:
  static constexpr unsigned maxDimension=12000;
  static constexpr unsigned maxPages=50;
  static constexpr std::uint64_t maxPreviewBytes=64ull*1024*1024;
- static constexpr unsigned maxPreviewEdge=1200;
+ static constexpr unsigned maxPreviewEdge=2048;
  void ensure(std::uint64_t w,std::uint64_t h) const {
   if(!w||!h||w>maxDimension||h>maxDimension||w*h>maxPagePixels)
    throw std::runtime_error("Raster dimensions exceed safety limit");

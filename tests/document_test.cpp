@@ -97,7 +97,7 @@ int main(){
  try{sy::inspect(base/"nonexistent.png",{},{},sy::AnalysisControl{preCancelled.get_token(),{}});}catch(const sy::AnalysisCancelled&){cancelled=true;}CHECK(cancelled);
  cv::Mat narrow(12000,1,CV_8UC3,cv::Scalar(230,230,230));
  auto narrowPath=base/"narrow.png";CHECK(cv::imwrite(narrowPath.string(),narrow));
- auto narrowDoc=sy::inspect(narrowPath);CHECK(narrowDoc.previews[0].w==1&&narrowDoc.previews[0].h==1200);
+ auto narrowDoc=sy::inspect(narrowPath);CHECK(narrowDoc.previews[0].w==1&&narrowDoc.previews[0].h==2048);
  auto unicodeReport=unicode/fs::path(u8"گزارش.html");fs::remove(unicodeReport);
  sy::saveReport(unicodeReport,sy::report(ud));CHECK(fs::file_size(unicodeReport)>0);
  CHECK(sy::inspect(unicodeInput).hash==ud.hash);

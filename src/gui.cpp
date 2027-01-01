@@ -1,41 +1,58 @@
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
 #include <commdlg.h>
 #include <winrt/base.h>
 #include "document.hpp"
 #include "presentation.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cwctype>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <memory>
 #include <sstream>
 #include <thread>
 #include <string>
+#include <string_view>
 #include <stdexcept>
 #include <iterator>
+#include <vector>
 #include "worker_windows.hpp"
 
 namespace {
 constexpr int OPEN = 100, SAVE = 101, PAGE = 102, OVERLAY = 103, FINDINGS = 104, CANCEL = 105, BARCODE_REPORT = 106;
+constexpr int TRAINING = 107, ZOOM_IN = 108, ZOOM_OUT = 109, ZOOM_FIT = 110, ZOOM_ACTUAL = 111;
+constexpr int TRAIN_LABEL = 112, TRAIN_REGION = 113, TRAIN_UNDO = 114, TRAIN_SET = 115, TRAIN_SAVE = 116;
 constexpr UINT DONE = WM_APP + 1, PROGRESS = WM_APP + 2;
 constexpr COLORREF APP_BACKGROUND = RGB(243, 246, 250);
 constexpr COLORREF PANEL_BORDER = RGB(220, 226, 234);
 constexpr COLORREF MUTED_TEXT = RGB(78, 91, 108);
+constexpr COLORREF TRAINING_COLOR = RGB(153, 27, 27);
 constexpr COLORREF MARK_COLOR = RGB(191, 131, 38);
 constexpr COLORREF NOISE_CONTEXT_COLOR = RGB(96, 119, 139);
 constexpr COLORREF SELECTED_COLOR = RGB(37, 99, 235);
 
-HWND mainWindow{}, openBtn{}, saveBtn{}, combo{}, overlay{}, barcodeReport{}, headerTitle{}, headerSubtitle{};
+HWND mainWindow{}, openBtn{}, saveBtn{}, trainingBtn{}, combo{}, overlay{}, barcodeReport{}, headerTitle{}, headerSubtitle{};
 HWND fileInfo{}, findingHeading{}, findingsList{}, detailHeading{}, detail{};
+HWND zoomOutBtn{}, zoomInBtn{}, zoomFitBtn{}, zoomActualBtn{}, zoomLabel{};
+HWND trainingLabel{}, trainingRegionBtn{}, trainingUndoBtn{}, trainingSetBtn{}, trainingSaveBtn{};
 HWND footerStatus{}, canvasNote{};
 HFONT bodyFont{}, smallFont{}, headingFont{}, titleFont{};
 HBRUSH backgroundBrush{}, cardBrush{};
 UINT currentDpi = 96;
 bool busy = false;
+bool trainingMode = false, drawingRegion = false, selectingRegion = false, keyboardRegionMode = false, panning = false;
+POINT dragStart{}, dragCurrent{}, lastPointer{};
+double zoomFactor = 1.0, panX = 0.0, panY = 0.0;
 std::unique_ptr<sy::Document> currentDocument;
 std::filesystem::path currentPath;
+std::filesystem::path trainingDatasetPath;
 std::stop_source analysisStop;
 std::vector<std::uint32_t> previewBgra;
+std::vector<std::vector<sy::Region>> trainingRegionsByPage;
+std::vector<int> trainingLabelsByPage;
 std::size_t displayedPage = static_cast<std::size_t>(-1);
 int selectedFinding = -1;
 
@@ -107,6 +124,51 @@ std::filesystem::path file(HWND parent, bool save) {
     return {};
 }
 
+std::filesystem::path chooseTrainingDataset(HWND parent) {
+    wchar_t name[32768]{};
+    OPENFILENAMEW of{sizeof(of)};
+    of.hwndOwner = parent;
+    of.lpstrFile = name;
+    of.nMaxFile = DWORD(std::size(name));
+    of.lpstrFilter = L"مجموعهٔ برچسب سندیار (*.jsonl)\0*.jsonl\0\0";
+    of.lpstrDefExt = L"jsonl";
+    // Existing JSONL files are append-only; do not show the misleading overwrite prompt.
+    of.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
+    if (GetSaveFileNameW(&of)) return name;
+    return {};
+}
+
+std::string utf8FromWide(std::wstring_view value) {
+    if (value.empty()) return {};
+    const int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), int(value.size()), nullptr, 0, nullptr, nullptr);
+    if (size <= 0) throw std::runtime_error("Cannot encode local training path as UTF-8");
+    std::string result(static_cast<std::size_t>(size), '\0');
+    if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), int(value.size()), result.data(), size, nullptr, nullptr) != size)
+        throw std::runtime_error("Cannot encode local training path as UTF-8");
+    return result;
+}
+
+std::string jsonString(std::string_view value) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::string result = "\"";
+    for (unsigned char ch : value) {
+        switch (ch) {
+        case '"': result += "\\\""; break;
+        case '\\': result += "\\\\"; break;
+        case '\b': result += "\\b"; break;
+        case '\f': result += "\\f"; break;
+        case '\n': result += "\\n"; break;
+        case '\r': result += "\\r"; break;
+        case '\t': result += "\\t"; break;
+        default:
+            if (ch < 0x20) { result += "\\u00"; result += hex[ch >> 4]; result += hex[ch & 0x0f]; }
+            else result += static_cast<char>(ch);
+        }
+    }
+    result += '"';
+    return result;
+}
+
 struct Outcome {
     std::unique_ptr<sy::Document> doc;
     std::filesystem::path path;
@@ -116,6 +178,170 @@ struct Outcome {
 std::size_t pageIndex() {
     const int p = static_cast<int>(SendMessageW(combo, CB_GETCURSEL, 0, 0));
     return p < 0 ? 0u : static_cast<std::size_t>(p);
+}
+
+void populateFindings(HWND window);
+void show(HWND window);
+
+void ensureTrainingState() {
+    if (!currentDocument) { trainingRegionsByPage.clear(); trainingLabelsByPage.clear(); return; }
+    if (trainingRegionsByPage.size() != currentDocument->pages.size())
+        trainingRegionsByPage.resize(currentDocument->pages.size());
+    if (trainingLabelsByPage.size() != currentDocument->pages.size())
+        trainingLabelsByPage.resize(currentDocument->pages.size(), 2);
+}
+
+std::vector<sy::Region>& currentTrainingRegions() {
+    static std::vector<sy::Region> empty;
+    if (!currentDocument || pageIndex() >= currentDocument->pages.size()) return empty;
+    ensureTrainingState();
+    return trainingRegionsByPage[pageIndex()];
+}
+
+std::wstring trainingSummary() {
+    if (!currentDocument || pageIndex() >= currentDocument->pages.size())
+        return L"برای شروع، تصویر یا سند را از میز تحلیل انتخاب کنید.";
+    ensureTrainingState();
+    const auto index = pageIndex();
+    const auto labelIndex = trainingLabelsByPage[index];
+    const wchar_t* labels[] = {L"دستکاری‌شده", L"سالم", L"نامشخص"};
+    std::wstring text = L"برچسب صفحه: ";
+    text += labels[std::clamp(labelIndex, 0, 2)];
+    text += L"\r\nناحیه‌های دستیِ ثبت‌شده: " + number(trainingRegionsByPage[index].size());
+    if (!trainingDatasetPath.empty())
+        text += L"\r\nفایل مجموعه: " + trainingDatasetPath.filename().wstring();
+    else
+        text += L"\r\nهنوز فایل مجموعه انتخاب نشده است.";
+    text += L"\r\n\r\nهر کادر را روی قسمتِ دستکاری‌شده بکشید. مختصات نسبت به صفحهٔ تحلیل‌شده ذخیره می‌شود.";
+    text += L"\r\nجایگزین صفحه‌کلید: پس از شروع کادر، جهت‌ها آن را جابه‌جا می‌کنند؛ Shift+جهت اندازه را تغییر می‌دهد؛ Enter ثبت و Esc لغو می‌کند.";
+    text += L"\r\nفایل اصلی کپی یا تغییر نمی‌کند؛ رکورد شامل مسیر، هش، برچسب و کادرهاست.";
+    text += L"\r\nاین برچسب‌ها برای توسعهٔ مجموعه‌اند و مدل جاری را خودکار آموزش نمی‌دهند.";
+    return text;
+}
+
+void showTraining(HWND window) {
+    if (!trainingMode) return;
+    if (!currentDocument || pageIndex() >= currentDocument->pages.size()) {
+        SetWindowTextW(fileInfo, L"برای برچسب‌گذاری، ابتدا یک تصویر یا سند را باز کنید.");
+        SetWindowTextW(detail, trainingSummary().c_str());
+        SetWindowTextW(footerStatus, L"حالت آموزش محلی · هیچ نمونه‌ای هنوز ثبت نشده است.");
+        EnableWindow(trainingLabel, FALSE);
+        EnableWindow(trainingRegionBtn, FALSE);
+        EnableWindow(trainingUndoBtn, FALSE);
+        EnableWindow(trainingSaveBtn, FALSE);
+        return;
+    }
+    ensureTrainingState();
+    const auto index = pageIndex();
+    SendMessageW(trainingLabel, CB_SETCURSEL, trainingLabelsByPage[index], 0);
+    const auto filename = currentPath.filename().wstring();
+    SetWindowTextW(fileInfo, (L"پرونده: " + filename + L"  ·  صفحهٔ " + number(index + 1) +
+                              L" از " + number(currentDocument->pages.size())).c_str());
+    SetWindowTextW(detail, trainingSummary().c_str());
+    EnableWindow(trainingLabel, TRUE);
+    EnableWindow(trainingRegionBtn, TRUE);
+    EnableWindow(trainingUndoBtn, !trainingRegionsByPage[index].empty());
+    EnableWindow(trainingSaveBtn, TRUE);
+    SetWindowTextW(trainingRegionBtn, drawingRegion ? L"لغو کشیدن کادر" : L"افزودن ناحیهٔ جعل");
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void setTrainingMode(HWND window, bool enabled) {
+    trainingMode = enabled;
+    drawingRegion = selectingRegion = keyboardRegionMode = false;
+    SetWindowTextW(trainingBtn, enabled ? L"بازگشت به تحلیل" : L"آموزش و توسعه");
+    layout(window);
+    if (enabled) showTraining(window);
+    else { populateFindings(window); show(window); }
+}
+
+void saveTrainingRecord(HWND window) {
+    if (!currentDocument || pageIndex() >= currentDocument->pages.size()) {
+        MessageBoxW(window, L"ابتدا یک تصویر یا سند را بررسی کنید.", L"آموزش و توسعه", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    ensureTrainingState();
+    const auto index = pageIndex();
+    const int label = std::clamp(trainingLabelsByPage[index], 0, 2);
+    const auto& regions = trainingRegionsByPage[index];
+    if (label == 0 && regions.empty()) {
+        MessageBoxW(window, L"برای نمونهٔ دستکاری‌شده، دست‌کم یک ناحیهٔ تغییر‌یافته را روی تصویر مشخص کنید.",
+                    L"ناحیهٔ جعل ثبت نشده", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (label == 1 && !regions.empty()) {
+        MessageBoxW(window, L"برای نمونهٔ سالم، کادرهای جعل را حذف کنید یا برچسب صفحه را تغییر دهید.",
+                    L"برچسب و ناحیه سازگار نیست", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (regions.size() > 128) {
+        MessageBoxW(window, L"برای هر صفحه حداکثر ۱۲۸ ناحیه ثبت می‌شود.", L"سقف ناحیه‌ها", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    try {
+        if (trainingDatasetPath.empty()) trainingDatasetPath = chooseTrainingDataset(window);
+        if (trainingDatasetPath.empty()) return;
+        auto extension = trainingDatasetPath.extension().wstring();
+        std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t ch) { return std::towlower(ch); });
+        if (extension != L".jsonl") {
+            MessageBoxW(window, L"فایل مجموعه باید پسوند ‎.jsonl داشته باشد.", L"قالب فایل نامعتبر", MB_OK | MB_ICONWARNING);
+            return;
+        }
+        std::error_code ec;
+        if (std::filesystem::exists(trainingDatasetPath, ec) && !ec && std::filesystem::equivalent(trainingDatasetPath, currentPath, ec) && !ec) {
+            MessageBoxW(window, L"مسیر فایل مجموعه با سند اصلی یکسان است؛ فایل اصلی انتخاب‌نشده باقی می‌ماند.",
+                        L"مسیر نامعتبر", MB_OK | MB_ICONERROR);
+            return;
+        }
+        const auto source = jsonString(utf8FromWide(currentPath.wstring()));
+        const char* labelValue = label == 0 ? "forged" : label == 1 ? "genuine" : "uncertain";
+        const auto& page = currentDocument->pages[index];
+        std::ostringstream record;
+        record << "{\"schema\":\"sanadyar-label-v1\",\"group\":" << jsonString(currentDocument->hash)
+               << ",\"document_sha256\":" << jsonString(currentDocument->hash)
+               << ",\"source_path\":" << source
+               << ",\"format\":" << jsonString(currentDocument->format)
+               << ",\"page_index\":" << index
+               << ",\"page_width\":" << page.width << ",\"page_height\":" << page.height
+               << ",\"label\":" << jsonString(labelValue) << ",\"regions\":[";
+        for (std::size_t i = 0; i < regions.size(); ++i) {
+            if (i) record << ',';
+            const auto& region = regions[i];
+            record << "{\"x\":" << region.x << ",\"y\":" << region.y
+                   << ",\"w\":" << region.w << ",\"h\":" << region.h << '}';
+        }
+        record << "]}";
+        const auto line = record.str();
+        constexpr std::uintmax_t maximumDatasetBytes = 64ull * 1024 * 1024;
+        constexpr std::size_t maximumRecordBytes = 64 * 1024;
+        if (line.size() > maximumRecordBytes) throw std::runtime_error("Training record exceeds the local size limit");
+        const auto bytes = std::filesystem::exists(trainingDatasetPath, ec) && !ec
+            ? std::filesystem::file_size(trainingDatasetPath, ec) : 0;
+        if (ec || bytes > maximumDatasetBytes || line.size() + 1 > maximumDatasetBytes - bytes)
+            throw std::runtime_error("Training dataset is unavailable or reached the 64 MiB limit");
+        bool needsNewline = false;
+        if (bytes) {
+            std::ifstream existing(trainingDatasetPath, std::ios::binary);
+            existing.seekg(-1, std::ios::end);
+            char last = 0;
+            if (!existing.get(last)) throw std::runtime_error("Cannot inspect the local training dataset");
+            needsNewline = last != '\n';
+        }
+        std::ofstream output(trainingDatasetPath, std::ios::binary | std::ios::app);
+        if (!output) throw std::runtime_error("Cannot open the local training dataset for append");
+        if (needsNewline) output.put('\n');
+        output.write(line.data(), static_cast<std::streamsize>(line.size()));
+        output.put('\n');
+        output.flush();
+        if (!output) throw std::runtime_error("Writing the local training label failed");
+        SetWindowTextW(footerStatus, L"برچسب محلی ثبت شد؛ مدل فعلی تغییر نکرد.");
+        SetWindowTextW(detail, trainingSummary().c_str());
+        MessageBoxW(window, L"برچسب این صفحه به فایل مجموعهٔ محلی افزوده شد. فایل اصلی دست‌نخورده ماند و مدل فعلی تغییر نکرد.",
+                    L"نمونه ثبت شد", MB_OK | MB_ICONINFORMATION);
+    } catch (const std::exception& error) {
+        const auto text = std::wstring(L"ثبت نمونه انجام نشد:\r\n\r\n") + wstr(error.what());
+        MessageBoxW(window, text.c_str(), L"خطای ثبت نمونه", MB_OK | MB_ICONERROR);
+    }
 }
 
 HWND control(HWND parent, const wchar_t* cls, const wchar_t* title, DWORD style, int id,
@@ -139,8 +365,10 @@ void assignFonts() {
                               DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     titleFont = CreateFontW(-scale(24), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
                             DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    const HWND controls[] = {openBtn, saveBtn, combo, overlay, barcodeReport, headerSubtitle, fileInfo,
-                             findingHeading, findingsList, detailHeading, detail, footerStatus, canvasNote};
+    const HWND controls[] = {openBtn, saveBtn, trainingBtn, combo, overlay, barcodeReport, headerSubtitle, fileInfo,
+                             findingHeading, findingsList, detailHeading, detail, footerStatus, canvasNote,
+                             zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn, zoomLabel,
+                             trainingLabel, trainingRegionBtn, trainingUndoBtn, trainingSetBtn, trainingSaveBtn};
     for (auto h : controls) if (h) SendMessageW(h, WM_SETFONT, WPARAM(bodyFont), TRUE);
     if (headerTitle) SendMessageW(headerTitle, WM_SETFONT, WPARAM(titleFont), TRUE);
     if (findingHeading) SendMessageW(findingHeading, WM_SETFONT, WPARAM(headingFont), TRUE);
@@ -156,7 +384,7 @@ RECT inspectorRect(HWND window) {
     const int right = static_cast<int>(rc.right);
     const int bottom = static_cast<int>(rc.bottom);
     const int side = std::min(scale(385), std::max(scale(310), right / 3));
-    return RECT{right - margin - side, scale(108), right - margin, bottom - scale(56)};
+    return RECT{right - margin - side, scale(112), right - margin, bottom - scale(56)};
 }
 
 RECT canvasRect(HWND window) {
@@ -165,7 +393,7 @@ RECT canvasRect(HWND window) {
     const auto panel = inspectorRect(window);
     const int margin = scale(18);
     const int gap = scale(14);
-    return RECT{margin, scale(108), static_cast<int>(panel.left) - gap,
+    return RECT{margin, scale(112), static_cast<int>(panel.left) - gap,
                 static_cast<int>(rc.bottom) - scale(56)};
 }
 
@@ -173,12 +401,13 @@ void layout(HWND window) {
     RECT rc{};
     GetClientRect(window, &rc);
     const int width = rc.right, height = rc.bottom;
-    const int margin = scale(18), openButtonWidth = scale(188), saveButtonWidth = scale(176);
-    const int buttonHeight = scale(38);
+    const int margin = scale(18), openButtonWidth = scale(160), saveButtonWidth = scale(146), trainingButtonWidth = scale(150);
+    const int buttonHeight = scale(32);
     MoveWindow(openBtn, margin, scale(16), openButtonWidth, buttonHeight, TRUE);
-    MoveWindow(saveBtn, margin + openButtonWidth + scale(10), scale(16), saveButtonWidth, buttonHeight, TRUE);
+    MoveWindow(saveBtn, margin + openButtonWidth + scale(8), scale(16), saveButtonWidth, buttonHeight, TRUE);
+    MoveWindow(trainingBtn, margin + openButtonWidth + saveButtonWidth + scale(16), scale(16), trainingButtonWidth, buttonHeight, TRUE);
     MoveWindow(headerTitle, width - scale(402), scale(10), scale(384), scale(36), TRUE);
-    MoveWindow(headerSubtitle, width - scale(610), scale(45), scale(592), scale(25), TRUE);
+    MoveWindow(headerSubtitle, width - scale(610), scale(51), scale(592), scale(18), TRUE);
     MoveWindow(combo, width - margin - scale(135), scale(70), scale(135), scale(27), TRUE);
     MoveWindow(overlay, width - margin - scale(135) - scale(252) - scale(14), scale(68), scale(252), scale(34), TRUE);
     MoveWindow(barcodeReport, margin, scale(72), scale(450), scale(32), TRUE);
@@ -193,28 +422,71 @@ void layout(HWND window) {
     const int contentWidth = sideWidth - inner * 2;
     MoveWindow(fileInfo, panelLeft + inner, panelTop + scale(46), contentWidth, scale(52), TRUE);
     MoveWindow(findingHeading, panelLeft + inner, panelTop + scale(108), contentWidth, scale(25), TRUE);
-    const int listTop = panelTop + scale(138);
     const int panelHeight = panelBottom - panelTop;
-    const int listHeight = std::min(scale(230), std::max(scale(130), panelHeight * 38 / 100));
-    MoveWindow(findingsList, panelLeft + inner, listTop, contentWidth, listHeight, TRUE);
-    MoveWindow(detailHeading, panelLeft + inner, listTop + listHeight + scale(14), contentWidth, scale(25), TRUE);
-    const int detailTop = listTop + listHeight + scale(44);
-    MoveWindow(detail, panelLeft + inner, detailTop, contentWidth,
-               std::max(scale(70), panelBottom - inner - detailTop), TRUE);
+    if (trainingMode) {
+        const int rowTop = panelTop + scale(140);
+        const int half = (contentWidth - scale(8)) / 2;
+        MoveWindow(trainingLabel, panelLeft + inner, rowTop, contentWidth, scale(36), TRUE);
+        MoveWindow(trainingRegionBtn, panelLeft + inner, rowTop + scale(44), half, scale(36), TRUE);
+        MoveWindow(trainingUndoBtn, panelLeft + inner + half + scale(8), rowTop + scale(44), half, scale(36), TRUE);
+        MoveWindow(trainingSetBtn, panelLeft + inner, rowTop + scale(88), contentWidth, scale(36), TRUE);
+        MoveWindow(trainingSaveBtn, panelLeft + inner, rowTop + scale(132), contentWidth, scale(38), TRUE);
+        MoveWindow(detailHeading, panelLeft + inner, rowTop + scale(182), contentWidth, scale(25), TRUE);
+        const int detailTop = rowTop + scale(212);
+        MoveWindow(detail, panelLeft + inner, detailTop, contentWidth,
+                   std::max(scale(70), panelBottom - inner - detailTop), TRUE);
+        ShowWindow(findingsList, SW_HIDE);
+        ShowWindow(trainingLabel, SW_SHOW);
+        ShowWindow(trainingRegionBtn, SW_SHOW);
+        ShowWindow(trainingUndoBtn, SW_SHOW);
+        ShowWindow(trainingSetBtn, SW_SHOW);
+        ShowWindow(trainingSaveBtn, SW_SHOW);
+        SetWindowTextW(findingHeading, L"برچسب این صفحه");
+        SetWindowTextW(detailHeading, L"راهنمای ثبت نمونه");
+    } else {
+        const int listTop = panelTop + scale(138);
+        const int listHeight = std::min(scale(230), std::max(scale(130), panelHeight * 38 / 100));
+        MoveWindow(findingsList, panelLeft + inner, listTop, contentWidth, listHeight, TRUE);
+        MoveWindow(detailHeading, panelLeft + inner, listTop + listHeight + scale(14), contentWidth, scale(25), TRUE);
+        const int detailTop = listTop + listHeight + scale(44);
+        MoveWindow(detail, panelLeft + inner, detailTop, contentWidth,
+                   std::max(scale(70), panelBottom - inner - detailTop), TRUE);
+        ShowWindow(findingsList, SW_SHOW);
+        ShowWindow(trainingLabel, SW_HIDE);
+        ShowWindow(trainingRegionBtn, SW_HIDE);
+        ShowWindow(trainingUndoBtn, SW_HIDE);
+        ShowWindow(trainingSetBtn, SW_HIDE);
+        ShowWindow(trainingSaveBtn, SW_HIDE);
+        SetWindowTextW(findingHeading, L"یافته‌های فنی");
+        SetWindowTextW(detailHeading, L"شرح و محدودیت");
+    }
     SendMessageW(detail, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELONG(scale(8), scale(8)));
     const int canvasLeft = static_cast<int>(canvas.left);
     const int canvasRight = static_cast<int>(canvas.right);
     const int canvasBottom = static_cast<int>(canvas.bottom);
     MoveWindow(canvasNote, canvasLeft + scale(18), canvasBottom - scale(35),
                std::max(0, canvasRight - canvasLeft - scale(36)), scale(22), TRUE);
+    const int zoomTop = static_cast<int>(canvas.top) + scale(10);
+    int zoomLeft = canvasLeft + scale(18);
+    MoveWindow(zoomOutBtn, zoomLeft, zoomTop, scale(68), scale(32), TRUE); zoomLeft += scale(74);
+    MoveWindow(zoomInBtn, zoomLeft, zoomTop, scale(68), scale(32), TRUE); zoomLeft += scale(74);
+    MoveWindow(zoomFitBtn, zoomLeft, zoomTop, scale(72), scale(32), TRUE); zoomLeft += scale(78);
+    MoveWindow(zoomActualBtn, zoomLeft, zoomTop, scale(112), scale(32), TRUE); zoomLeft += scale(118);
+    MoveWindow(zoomLabel, zoomLeft, zoomTop + scale(3), scale(68), scale(26), TRUE);
     MoveWindow(footerStatus, margin, height - scale(40), width - margin * 2, scale(28), TRUE);
     InvalidateRect(window, nullptr, TRUE);
 }
 
+void resetView(HWND window);
+
 void preparePreview() {
     previewBgra.clear();
     displayedPage = static_cast<std::size_t>(-1);
-    if (!currentDocument) return;
+    resetView(mainWindow);
+    for (auto h : {zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn}) if (h) EnableWindow(h, FALSE);
+    if (!currentDocument) {
+        return;
+    }
     const auto index = pageIndex();
     if (index >= currentDocument->previews.size()) return;
     const auto& image = currentDocument->previews[index];
@@ -226,6 +498,8 @@ void preparePreview() {
                          std::uint32_t(image.rgb[i * 3 + 2]);
     }
     displayedPage = index;
+    for (auto h : {zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn}) if (h) EnableWindow(h, TRUE);
+    ensureTrainingState();
 }
 
 std::wstring pageLabel(std::size_t index) {
@@ -273,6 +547,7 @@ void appendLocalizedNotes(std::wstring& text, const std::vector<std::string>& no
 }
 
 void show(HWND window) {
+    if (trainingMode) { showTraining(window); return; }
     if (!currentDocument || pageIndex() >= currentDocument->pages.size()) {
         SetWindowTextW(fileInfo, L"یک تصویر یا سند را انتخاب کنید. تحلیل روی همین دستگاه انجام می‌شود.");
         SetWindowTextW(detail, L"پس از پایان تحلیل، یافته‌های فنی، محدودهٔ آن‌ها و توضیح فارسی در این بخش نمایش داده می‌شود.\r\n\r\nهیچ نشانگری به‌تنهایی حکم اصالت یا جعل نیست.");
@@ -331,12 +606,21 @@ void start(HWND window) {
     currentDocument.reset();
     currentPath.clear();
     previewBgra.clear();
+    trainingRegionsByPage.clear();
+    trainingLabelsByPage.clear();
+    drawingRegion = selectingRegion = keyboardRegionMode = panning = false;
+    resetView(window);
+    for (auto h : {zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn}) EnableWindow(h, FALSE);
     SendMessageW(findingsList, LB_RESETCONTENT, 0, 0);
     SetWindowTextW(openBtn, L"لغو تحلیل");
     EnableWindow(openBtn, TRUE);
     EnableWindow(saveBtn, FALSE);
     EnableWindow(combo, FALSE);
     EnableWindow(overlay, FALSE);
+    EnableWindow(trainingLabel, FALSE);
+    EnableWindow(trainingRegionBtn, FALSE);
+    EnableWindow(trainingUndoBtn, FALSE);
+    EnableWindow(trainingSaveBtn, FALSE);
     SendMessageW(combo, CB_RESETCONTENT, 0, 0);
     SetWindowTextW(fileInfo, L"در حال خواندن نسخهٔ اصلی فایل…");
     SetWindowTextW(detail, L"تحلیل در پردازهٔ جداگانه و با محدودیت منابع انجام می‌شود.");
@@ -373,6 +657,7 @@ void start(HWND window) {
         SetWindowTextW(openBtn, L"انتخاب تصویر یا سند…");
         EnableWindow(openBtn, TRUE);
         EnableWindow(overlay, TRUE);
+        if (trainingMode) showTraining(window);
         SetWindowTextW(footerStatus, (std::wstring(L"شروع تحلیل ممکن نشد: ") + wstr(error.what())).c_str());
     }
 }
@@ -395,12 +680,15 @@ void drawCard(HDC dc, const RECT& rect) {
     DeleteObject(pen);
 }
 
-RECT previewRect(HWND window, const sy::Image& image) {
+RECT previewViewportRect(HWND window) {
     const auto canvas = canvasRect(window);
-    const int inset = scale(22);
-    const int bottomNote = scale(46);
-    RECT area{canvas.left + inset, canvas.top + inset,
-              canvas.right - inset, canvas.bottom - bottomNote};
+    const int inset = scale(18);
+    return RECT{canvas.left + inset, canvas.top + scale(50),
+                canvas.right - inset, canvas.bottom - scale(44)};
+}
+
+RECT fitPreviewRect(HWND window, const sy::Image& image) {
+    const auto area = previewViewportRect(window);
     if (image.w <= 0 || image.h <= 0 || area.right <= area.left || area.bottom <= area.top) return RECT{};
     const double ratio = std::min(double(area.right - area.left) / image.w,
                                   double(area.bottom - area.top) / image.h);
@@ -409,6 +697,139 @@ RECT previewRect(HWND window, const sy::Image& image) {
     const int left = area.left + (area.right - area.left - width) / 2;
     const int top = area.top + (area.bottom - area.top - height) / 2;
     return RECT{left, top, left + width, top + height};
+}
+
+RECT previewRect(HWND window, const sy::Image& image) {
+    const auto base = fitPreviewRect(window, image);
+    if (base.right <= base.left || base.bottom <= base.top) return RECT{};
+    const int width = std::max(1, int(std::lround((base.right - base.left) * zoomFactor)));
+    const int height = std::max(1, int(std::lround((base.bottom - base.top) * zoomFactor)));
+    const double centerX = (base.left + base.right) / 2.0 + MulDiv(int(std::lround(panX)), int(currentDpi), 96);
+    const double centerY = (base.top + base.bottom) / 2.0 + MulDiv(int(std::lround(panY)), int(currentDpi), 96);
+    const int left = int(std::lround(centerX - width / 2.0));
+    const int top = int(std::lround(centerY - height / 2.0));
+    return RECT{left, top, left + width, top + height};
+}
+
+void clampPan(HWND window, const sy::Image& image) {
+    const auto base = fitPreviewRect(window, image);
+    const auto area = previewViewportRect(window);
+    if (base.right <= base.left || area.right <= area.left) { panX = panY = 0; return; }
+    const double width = (base.right - base.left) * zoomFactor;
+    const double height = (base.bottom - base.top) * zoomFactor;
+    const double maxX = std::max(0.0, (width - (area.right - area.left)) / 2.0 + scale(24));
+    const double maxY = std::max(0.0, (height - (area.bottom - area.top)) / 2.0 + scale(24));
+    const double dpiScale = double(currentDpi) / 96.0;
+    panX = std::clamp(panX, -maxX / dpiScale, maxX / dpiScale);
+    panY = std::clamp(panY, -maxY / dpiScale, maxY / dpiScale);
+}
+
+void updateZoomLabel() {
+    if (!zoomLabel) return;
+    std::wostringstream label;
+    label.setf(std::ios::fixed);
+    label.precision(1);
+    label << zoomFactor << L"×";
+    const auto localized = faDigits(label.str());
+    SetWindowTextW(zoomLabel, localized.c_str());
+}
+
+void resetView(HWND window) {
+    zoomFactor = 1.0;
+    panX = panY = 0.0;
+    updateZoomLabel();
+    if (window) InvalidateRect(window, nullptr, FALSE);
+}
+
+void zoomAt(HWND window, double nextZoom, POINT anchor) {
+    if (!currentDocument || pageIndex() >= currentDocument->previews.size()) return;
+    nextZoom = std::clamp(nextZoom, 0.5, 8.0);
+    const auto area = previewViewportRect(window);
+    const double centerX = (area.left + area.right) / 2.0;
+    const double centerY = (area.top + area.bottom) / 2.0;
+    const double oldPanX = MulDiv(int(std::lround(panX)), int(currentDpi), 96);
+    const double oldPanY = MulDiv(int(std::lround(panY)), int(currentDpi), 96);
+    const double ratio = nextZoom / zoomFactor;
+    const double relativeX = anchor.x - centerX;
+    const double relativeY = anchor.y - centerY;
+    const double newPanX = relativeX - (relativeX - oldPanX) * ratio;
+    const double newPanY = relativeY - (relativeY - oldPanY) * ratio;
+    zoomFactor = nextZoom;
+    panX = newPanX * 96.0 / currentDpi;
+    panY = newPanY * 96.0 / currentDpi;
+    const auto& image = currentDocument->previews[pageIndex()];
+    clampPan(window, image);
+    updateZoomLabel();
+    InvalidateRect(window, nullptr, FALSE);
+}
+
+void zoomFromCenter(HWND window, double nextZoom) {
+    const auto area = previewViewportRect(window);
+    POINT center{(area.left + area.right) / 2, (area.top + area.bottom) / 2};
+    zoomAt(window, nextZoom, center);
+}
+
+void setPreviewOneToOne(HWND window) {
+    if (!currentDocument || pageIndex() >= currentDocument->previews.size()) return;
+    const auto& image = currentDocument->previews[pageIndex()];
+    const auto base = fitPreviewRect(window, image);
+    if (base.right <= base.left || base.bottom <= base.top) return;
+    const double fitScale = std::min(double(base.right - base.left) / image.w,
+                                     double(base.bottom - base.top) / image.h);
+    zoomFromCenter(window, std::clamp(1.0 / fitScale, 0.5, 8.0));
+}
+
+RECT visiblePreviewRect(HWND window, const sy::Image& image) {
+    RECT visible{};
+    const auto target = previewRect(window, image);
+    const auto viewport = previewViewportRect(window);
+    IntersectRect(&visible, &target, &viewport);
+    return visible;
+}
+
+POINT clampPoint(POINT point, const RECT& rect) {
+    point.x = std::clamp(point.x, rect.left, std::max(rect.left, rect.right - 1));
+    point.y = std::clamp(point.y, rect.top, std::max(rect.top, rect.bottom - 1));
+    return point;
+}
+
+void commitTrainingRegion(HWND window) {
+    if (!currentDocument || pageIndex() >= currentDocument->pages.size() ||
+        pageIndex() >= currentDocument->previews.size()) return;
+    const auto visible = visiblePreviewRect(window, currentDocument->previews[pageIndex()]);
+    const auto target = previewRect(window, currentDocument->previews[pageIndex()]);
+    RECT selection{std::min(dragStart.x, dragCurrent.x), std::min(dragStart.y, dragCurrent.y),
+                   std::max(dragStart.x, dragCurrent.x), std::max(dragStart.y, dragCurrent.y)};
+    IntersectRect(&selection, &selection, &visible);
+    if (selection.right - selection.left < scale(8) || selection.bottom - selection.top < scale(8) ||
+        target.right <= target.left || target.bottom <= target.top) return;
+    const auto& page = currentDocument->pages[pageIndex()];
+    const int left = std::clamp(int(std::lround(double(selection.left - target.left) * page.width / (target.right - target.left))), 0, page.width);
+    const int top = std::clamp(int(std::lround(double(selection.top - target.top) * page.height / (target.bottom - target.top))), 0, page.height);
+    const int right = std::clamp(int(std::lround(double(selection.right - target.left) * page.width / (target.right - target.left))), 0, page.width);
+    const int bottom = std::clamp(int(std::lround(double(selection.bottom - target.top) * page.height / (target.bottom - target.top))), 0, page.height);
+    if (right <= left || bottom <= top) return;
+    auto& regions = currentTrainingRegions();
+    if (regions.size() >= 128) {
+        MessageBoxW(window, L"برای هر صفحه حداکثر ۱۲۸ ناحیه ثبت می‌شود.", L"سقف ناحیه‌ها", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    regions.push_back({left, top, right - left, bottom - top, "training-region", 0.0});
+}
+
+void beginKeyboardRegion(HWND window) {
+    if (!currentDocument || pageIndex() >= currentDocument->previews.size()) return;
+    const auto visible = visiblePreviewRect(window, currentDocument->previews[pageIndex()]);
+    if (visible.right <= visible.left || visible.bottom <= visible.top) return;
+    const int width = std::min(scale(96), std::max(scale(8), (visible.right - visible.left) / 4));
+    const int height = std::min(scale(64), std::max(scale(8), (visible.bottom - visible.top) / 4));
+    const int centerX = (visible.left + visible.right) / 2;
+    const int centerY = (visible.top + visible.bottom) / 2;
+    dragStart = clampPoint(POINT{centerX - width / 2, centerY - height / 2}, visible);
+    dragCurrent = clampPoint(POINT{centerX + width / 2, centerY + height / 2}, visible);
+    keyboardRegionMode = true;
+    SetFocus(window);
+    InvalidateRect(window, nullptr, FALSE);
 }
 
 LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -424,6 +845,8 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
                           BS_PUSHBUTTON | WS_TABSTOP, OPEN);
         saveBtn = control(window, L"BUTTON", L"ذخیرهٔ گزارش…",
                           BS_PUSHBUTTON | WS_TABSTOP, SAVE);
+        trainingBtn = control(window, L"BUTTON", L"آموزش و توسعه",
+                              BS_PUSHBUTTON | WS_TABSTOP, TRAINING);
         headerTitle = control(window, L"STATIC", L"سندیار | میز تحلیل تصویر",
                               SS_RIGHT | SS_NOPREFIX, 0, WS_EX_RTLREADING, titleFont);
         headerSubtitle = control(window, L"STATIC",
@@ -439,6 +862,32 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         barcodeReport = control(window, L"BUTTON", L"گنجاندن متن/هش QR و بارکد در گزارش (حساس)",
                                 BS_AUTOCHECKBOX | WS_TABSTOP, BARCODE_REPORT,
                                 WS_EX_RTLREADING | WS_EX_RIGHT);
+        zoomOutBtn = control(window, L"BUTTON", L"کوچک‌تر",
+                             BS_PUSHBUTTON | WS_TABSTOP, ZOOM_OUT);
+        zoomInBtn = control(window, L"BUTTON", L"بزرگ‌تر",
+                            BS_PUSHBUTTON | WS_TABSTOP, ZOOM_IN);
+        zoomFitBtn = control(window, L"BUTTON", L"متناسب",
+                             BS_PUSHBUTTON | WS_TABSTOP, ZOOM_FIT);
+        zoomActualBtn = control(window, L"BUTTON", L"۱:۱ پیش‌نمایش",
+                                BS_PUSHBUTTON | WS_TABSTOP, ZOOM_ACTUAL);
+        zoomLabel = control(window, L"STATIC", L"۱×",
+                            SS_CENTER | SS_NOPREFIX, 0, WS_EX_RTLREADING);
+        trainingLabel = control(window, L"COMBOBOX", L"",
+                                CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, TRAIN_LABEL,
+                                WS_EX_RTLREADING | WS_EX_RIGHT);
+        SendMessageW(trainingLabel, CB_ADDSTRING, 0, LPARAM(L"سند دستکاری‌شده"));
+        SendMessageW(trainingLabel, CB_ADDSTRING, 0, LPARAM(L"سند سالم"));
+        SendMessageW(trainingLabel, CB_ADDSTRING, 0, LPARAM(L"نامشخص / نیازمند بررسی"));
+        SendMessageW(trainingLabel, CB_SETCURSEL, 2, 0);
+        for (auto h : {zoomOutBtn, zoomInBtn, zoomFitBtn, zoomActualBtn}) EnableWindow(h, FALSE);
+        trainingRegionBtn = control(window, L"BUTTON", L"افزودن ناحیهٔ جعل",
+                                    BS_PUSHBUTTON | WS_TABSTOP, TRAIN_REGION);
+        trainingUndoBtn = control(window, L"BUTTON", L"حذف آخرین کادر",
+                                  BS_PUSHBUTTON | WS_TABSTOP, TRAIN_UNDO);
+        trainingSetBtn = control(window, L"BUTTON", L"انتخاب فایل مجموعهٔ محلی…",
+                                 BS_PUSHBUTTON | WS_TABSTOP, TRAIN_SET);
+        trainingSaveBtn = control(window, L"BUTTON", L"ثبت برچسب این صفحه",
+                                  BS_PUSHBUTTON | WS_TABSTOP, TRAIN_SAVE);
         EnableWindow(saveBtn, FALSE);
         EnableWindow(combo, FALSE);
 
@@ -458,7 +907,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         footerStatus = control(window, L"STATIC", L"آمادهٔ بررسی محلی",
                                SS_RIGHT | SS_NOPREFIX, 0, WS_EX_RTLREADING);
         canvasNote = control(window, L"STATIC",
-                             L"کادرها فقط محل یک نشانگر فنی را نشان می‌دهند؛ رنگ کادر شدت یا قطعیت را نمایش نمی‌دهد.",
+                              L"زوم: چرخ ماوس یا Ctrl+±  ·  جابه‌جایی: کشیدن تصویر یا ←↑↓→  ·  Ctrl+0: تناسب با قاب  ·  پیش‌نمایش محدودشده",
                              SS_RIGHT | SS_NOPREFIX, 0, WS_EX_RTLREADING);
         SendMessageW(findingsList, LB_SETITEMHEIGHT, 0, LPARAM(scale(38)));
         layout(window);
@@ -470,9 +919,25 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         return 0;
     }
     case WM_SIZE:
+        if (drawingRegion || selectingRegion || panning) {
+            const bool editingRegion = drawingRegion || selectingRegion;
+            drawingRegion = selectingRegion = keyboardRegionMode = false;
+            panning = false;
+            if (GetCapture() == window) ReleaseCapture();
+            if (editingRegion) SetWindowTextW(footerStatus, L"به‌دلیل تغییر اندازهٔ پنجره، کادرِ ناتمام لغو شد.");
+        }
         layout(window);
+        if (currentDocument && pageIndex() < currentDocument->previews.size())
+            clampPan(window, currentDocument->previews[pageIndex()]);
         return 0;
     case WM_DPICHANGED: {
+        if (drawingRegion || selectingRegion || panning) {
+            const bool editingRegion = drawingRegion || selectingRegion;
+            drawingRegion = selectingRegion = keyboardRegionMode = false;
+            panning = false;
+            if (GetCapture() == window) ReleaseCapture();
+            if (editingRegion) SetWindowTextW(footerStatus, L"به‌دلیل تغییر مقیاس نمایش، کادرِ ناتمام لغو شد.");
+        }
         currentDpi = LOWORD(wParam);
         const auto suggested = reinterpret_cast<RECT*>(lParam);
         SetWindowPos(window, nullptr, suggested->left, suggested->top,
@@ -481,15 +946,223 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         assignFonts();
         SendMessageW(findingsList, LB_SETITEMHEIGHT, 0, LPARAM(scale(38)));
         layout(window);
+        if (currentDocument && pageIndex() < currentDocument->previews.size())
+            clampPan(window, currentDocument->previews[pageIndex()]);
         return 0;
     }
+    case WM_MOUSEWHEEL: {
+        if (!currentDocument || pageIndex() >= currentDocument->previews.size()) return 0;
+        if (drawingRegion || selectingRegion) return 0;
+        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        ScreenToClient(window, &point);
+        const auto viewport = previewViewportRect(window);
+        if (!PtInRect(&viewport, point)) return 0;
+        const int steps = GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA;
+        if (steps) zoomAt(window, zoomFactor * std::pow(1.25, steps), point);
+        return 0;
+    }
+    case WM_LBUTTONDOWN: {
+        if (!currentDocument || pageIndex() >= currentDocument->previews.size()) break;
+        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        const auto& image = currentDocument->previews[pageIndex()];
+        const auto visible = visiblePreviewRect(window, image);
+        if (!PtInRect(&visible, point)) break;
+        SetFocus(window);
+        if (trainingMode && drawingRegion && SendMessageW(trainingLabel, CB_GETCURSEL, 0, 0) == 0) {
+            keyboardRegionMode = false;
+            selectingRegion = true;
+            dragStart = dragCurrent = point;
+            SetCapture(window);
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+        }
+        if (zoomFactor > 1.001) {
+            panning = true;
+            SetFocus(window);
+            lastPointer = point;
+            SetCapture(window);
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
+            return 0;
+        }
+        break;
+    }
+    case WM_MOUSEMOVE: {
+        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        if (panning && currentDocument && pageIndex() < currentDocument->previews.size()) {
+            panX += double(point.x - lastPointer.x) * 96.0 / currentDpi;
+            panY += double(point.y - lastPointer.y) * 96.0 / currentDpi;
+            lastPointer = point;
+            clampPan(window, currentDocument->previews[pageIndex()]);
+            SetCursor(LoadCursorW(nullptr, IDC_SIZEALL));
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+        }
+        if (selectingRegion && currentDocument && pageIndex() < currentDocument->previews.size()) {
+            dragCurrent = clampPoint(point, visiblePreviewRect(window, currentDocument->previews[pageIndex()]));
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+        }
+        break;
+    }
+    case WM_LBUTTONUP:
+        if (selectingRegion) {
+            if (currentDocument && pageIndex() < currentDocument->previews.size())
+                dragCurrent = clampPoint(POINT{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)},
+                                         visiblePreviewRect(window, currentDocument->previews[pageIndex()]));
+            commitTrainingRegion(window);
+            selectingRegion = false;
+            drawingRegion = false;
+            keyboardRegionMode = false;
+            ReleaseCapture();
+            showTraining(window);
+            return 0;
+        }
+        if (panning) {
+            panning = false;
+            ReleaseCapture();
+            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+            return 0;
+        }
+        break;
+    case WM_CAPTURECHANGED:
+        if (reinterpret_cast<HWND>(lParam) != window) {
+            if (selectingRegion) drawingRegion = keyboardRegionMode = false;
+            panning = selectingRegion = false;
+            if (trainingMode) showTraining(window);
+        }
+        return 0;
+    case WM_CANCELMODE:
+        if (drawingRegion || selectingRegion) SetWindowTextW(footerStatus, L"کادر ناتمام لغو شد.");
+        panning = drawingRegion = selectingRegion = keyboardRegionMode = false;
+        if (GetCapture() == window) ReleaseCapture();
+        if (trainingMode) showTraining(window);
+        return 0;
+    case WM_KEYDOWN:
+        if (keyboardRegionMode && drawingRegion && currentDocument && pageIndex() < currentDocument->previews.size()) {
+            const auto visible = visiblePreviewRect(window, currentDocument->previews[pageIndex()]);
+            const int step = (GetKeyState(VK_CONTROL) & 0x8000) ? scale(1) : scale(5);
+            int dx = 0, dy = 0;
+            if (wParam == VK_LEFT) dx = -step;
+            else if (wParam == VK_RIGHT) dx = step;
+            else if (wParam == VK_UP) dy = -step;
+            else if (wParam == VK_DOWN) dy = step;
+            else if (wParam == VK_RETURN) {
+                commitTrainingRegion(window);
+                drawingRegion = keyboardRegionMode = false;
+                showTraining(window);
+                SetWindowTextW(footerStatus, L"کادر آموزشی ثبت شد.");
+                return 0;
+            } else break;
+            if (dx || dy) {
+                if (GetKeyState(VK_SHIFT) & 0x8000) {
+                    dragCurrent.x += dx;
+                    dragCurrent.y += dy;
+                    dragCurrent = clampPoint(dragCurrent, visible);
+                } else {
+                    dragStart.x += dx; dragStart.y += dy;
+                    dragCurrent.x += dx; dragCurrent.y += dy;
+                    dragStart = clampPoint(dragStart, visible);
+                    dragCurrent = clampPoint(dragCurrent, visible);
+                }
+                InvalidateRect(window, nullptr, FALSE);
+                return 0;
+            }
+        } else if (zoomFactor > 1.001 && currentDocument && pageIndex() < currentDocument->previews.size()) {
+            const int step = (GetKeyState(VK_CONTROL) & 0x8000) ? scale(5) : scale(24);
+            if (wParam == VK_LEFT) panX += step * 96.0 / currentDpi;
+            else if (wParam == VK_RIGHT) panX -= step * 96.0 / currentDpi;
+            else if (wParam == VK_UP) panY += step * 96.0 / currentDpi;
+            else if (wParam == VK_DOWN) panY -= step * 96.0 / currentDpi;
+            else break;
+            clampPan(window, currentDocument->previews[pageIndex()]);
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+        }
+        break;
     case WM_COMMAND:
+        if (LOWORD(wParam) == TRAINING && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (busy) {
+                SetWindowTextW(footerStatus, L"حالت آموزش پس از پایان تحلیل در دسترس است.");
+            } else {
+                setTrainingMode(window, !trainingMode);
+            }
+            return 0;
+        }
+        if (LOWORD(wParam) == ZOOM_IN && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (drawingRegion || selectingRegion) { SetWindowTextW(footerStatus, L"ابتدا کادر را ثبت یا لغو کنید، سپس زوم را تغییر دهید."); return 0; }
+            zoomFromCenter(window, zoomFactor * 1.25); return 0;
+        }
+        if (LOWORD(wParam) == ZOOM_OUT && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (drawingRegion || selectingRegion) { SetWindowTextW(footerStatus, L"ابتدا کادر را ثبت یا لغو کنید، سپس زوم را تغییر دهید."); return 0; }
+            zoomFromCenter(window, zoomFactor / 1.25); return 0;
+        }
+        if (LOWORD(wParam) == ZOOM_FIT && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (drawingRegion || selectingRegion) { SetWindowTextW(footerStatus, L"ابتدا کادر را ثبت یا لغو کنید، سپس زوم را تغییر دهید."); return 0; }
+            resetView(window); return 0;
+        }
+        if (LOWORD(wParam) == ZOOM_ACTUAL && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (drawingRegion || selectingRegion) { SetWindowTextW(footerStatus, L"ابتدا کادر را ثبت یا لغو کنید، سپس زوم را تغییر دهید."); return 0; }
+            setPreviewOneToOne(window); return 0;
+        }
+        if (LOWORD(wParam) == TRAIN_LABEL && HIWORD(wParam) == CBN_SELCHANGE) {
+            if (currentDocument && pageIndex() < trainingLabelsByPage.size()) {
+                const int selected = int(SendMessageW(trainingLabel, CB_GETCURSEL, 0, 0));
+                if (selected >= 0 && selected <= 2) trainingLabelsByPage[pageIndex()] = selected;
+                drawingRegion = keyboardRegionMode = false;
+                showTraining(window);
+            }
+            return 0;
+        }
+        if (LOWORD(wParam) == TRAIN_REGION && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            if (!currentDocument) {
+                MessageBoxW(window, L"ابتدا یک تصویر یا سند را باز کنید.", L"آموزش و توسعه", MB_OK | MB_ICONINFORMATION);
+            } else {
+                const int label = int(SendMessageW(trainingLabel, CB_GETCURSEL, 0, 0));
+                if (label != 0) {
+                    MessageBoxW(window, L"برای علامت‌گذاری قسمت‌های جعل، ابتدا برچسب «سند دستکاری‌شده» را انتخاب کنید.",
+                                L"برچسب صفحه", MB_OK | MB_ICONINFORMATION);
+                } else {
+                    drawingRegion = !drawingRegion;
+                    selectingRegion = false;
+                    keyboardRegionMode = false;
+                    if (drawingRegion) beginKeyboardRegion(window);
+                    SetWindowTextW(footerStatus, drawingRegion
+                        ? L"کادر نمونه آماده است: جهت‌ها برای جابه‌جایی، Shift+جهت برای تغییر اندازه، Enter برای ثبت، Esc برای لغو؛ با ماوس هم کادر بکشید."
+                        : L"حالت کشیدن کادر لغو شد.");
+                    showTraining(window);
+                }
+            }
+            return 0;
+        }
+        if (LOWORD(wParam) == TRAIN_UNDO && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            auto& regions = currentTrainingRegions();
+            if (!regions.empty()) regions.pop_back();
+            showTraining(window);
+            return 0;
+        }
+        if (LOWORD(wParam) == TRAIN_SET && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            const auto selected = chooseTrainingDataset(window);
+            if (!selected.empty()) {
+                trainingDatasetPath = selected;
+                SetWindowTextW(footerStatus, L"فایل مجموعه انتخاب شد؛ نمونه‌ها به انتهای آن افزوده می‌شوند.");
+                showTraining(window);
+            }
+            return 0;
+        }
+        if (LOWORD(wParam) == TRAIN_SAVE && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
+            saveTrainingRecord(window); return 0;
+        }
         if (LOWORD(wParam) == OPEN && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1)) {
             if (busy) cancelAnalysis(); else start(window);
             return 0;
         }
         if (LOWORD(wParam) == CANCEL) {
-            cancelAnalysis();
+            if (drawingRegion || selectingRegion) {
+                drawingRegion = selectingRegion = keyboardRegionMode = false;
+                if (GetCapture() == window) ReleaseCapture();
+                showTraining(window);
+                SetWindowTextW(footerStatus, L"عملیات کشیدن کادر لغو شد.");
+            } else cancelAnalysis();
             return 0;
         }
         if (LOWORD(wParam) == SAVE && (HIWORD(wParam) == BN_CLICKED || HIWORD(wParam) == 1) && currentDocument) {
@@ -508,9 +1181,10 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         }
         if (LOWORD(wParam) == PAGE && HIWORD(wParam) == CBN_SELCHANGE) {
             selectedFinding = -1;
+            drawingRegion = selectingRegion = keyboardRegionMode = panning = false;
             preparePreview();
-            populateFindings(window);
-            show(window);
+            if (trainingMode) showTraining(window);
+            else { populateFindings(window); show(window); }
             return 0;
         }
         if (LOWORD(wParam) == FINDINGS && HIWORD(wParam) == LBN_SELCHANGE) {
@@ -545,6 +1219,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         EnableWindow(openBtn, TRUE);
         EnableWindow(overlay, TRUE);
         if (!outcome->doc) {
+            if (trainingMode) showTraining(window);
             SetWindowTextW(footerStatus, outcome->error.empty() ? L"تحلیل کامل نشد." : outcome->error.c_str());
             SetWindowTextW(fileInfo, L"فایل انتخاب‌شده کامل تحلیل نشد. فایل اصلی دست‌نخورده باقی ماند.");
             return 0;
@@ -559,9 +1234,11 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         SendMessageW(combo, CB_SETCURSEL, 0, 0);
         EnableWindow(combo, TRUE);
         EnableWindow(saveBtn, TRUE);
+        trainingRegionsByPage.assign(currentDocument->pages.size(), {});
+        trainingLabelsByPage.assign(currentDocument->pages.size(), 2);
         preparePreview();
-        populateFindings(window);
-        show(window);
+        if (trainingMode) showTraining(window);
+        else { populateFindings(window); show(window); }
         return 0;
     }
     case WM_ERASEBKGND:
@@ -574,7 +1251,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         FillRect(dc, &client, backgroundBrush);
 
         const int margin = scale(18);
-        const RECT header{margin, scale(10), client.right - margin, scale(96)};
+        const RECT header{margin, scale(10), client.right - margin, scale(104)};
         const auto canvas = canvasRect(window);
         const auto inspector = inspectorRect(window);
         const RECT footer{margin, client.bottom - scale(44), client.right - margin, client.bottom - scale(10)};
@@ -583,9 +1260,7 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
         drawCard(dc, inspector);
         drawCard(dc, footer);
 
-        const int padding = scale(12);
-        RECT previewArea{canvas.left + padding, canvas.top + padding,
-                         canvas.right - padding, canvas.bottom - scale(44)};
+        const auto previewArea = previewViewportRect(window);
         HBRUSH imageAreaBrush = CreateSolidBrush(RGB(235, 239, 244));
         FillRect(dc, &previewArea, imageAreaBrush);
         DeleteObject(imageAreaBrush);
@@ -594,6 +1269,8 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
             const auto& image = currentDocument->previews[pageIndex()];
             const auto target = previewRect(window, image);
             if (!previewBgra.empty() && displayedPage == pageIndex() && target.right > target.left && target.bottom > target.top) {
+                const int savedDc = SaveDC(dc);
+                IntersectClipRect(dc, previewArea.left, previewArea.top, previewArea.right, previewArea.bottom);
                 BITMAPINFO bitmap{};
                 bitmap.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
                 bitmap.bmiHeader.biWidth = image.w;
@@ -605,32 +1282,49 @@ LRESULT CALLBACK proc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
                 StretchDIBits(dc, target.left, target.top, target.right - target.left, target.bottom - target.top,
                               0, 0, image.w, image.h, previewBgra.data(), &bitmap, DIB_RGB_COLORS, SRCCOPY);
 
-                if (SendMessageW(overlay, BM_GETCHECK, 0, 0) == BST_CHECKED && pageIndex() < currentDocument->pages.size()) {
-                    const auto& page = currentDocument->pages[pageIndex()];
-                    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+                const auto& page = currentDocument->pages[pageIndex()];
+                HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+                auto drawRegion = [&](const sy::Region& region, COLORREF color, int width, int style) {
+                    HPEN pen = CreatePen(style, scale(width), color);
+                    HGDIOBJ oldPen = SelectObject(dc, pen);
+                    const int sourceWidth = std::max(1, page.width);
+                    const int sourceHeight = std::max(1, page.height);
+                    const int x1 = std::clamp(region.x, 0, sourceWidth);
+                    const int y1 = std::clamp(region.y, 0, sourceHeight);
+                    const int x2 = std::clamp(region.x + region.w, 0, sourceWidth);
+                    const int y2 = std::clamp(region.y + region.h, 0, sourceHeight);
+                    const int left = target.left + int(double(x1) * (target.right - target.left) / sourceWidth);
+                    const int top = target.top + int(double(y1) * (target.bottom - target.top) / sourceHeight);
+                    const int right = target.left + int(double(x2) * (target.right - target.left) / sourceWidth);
+                    const int bottom = target.top + int(double(y2) * (target.bottom - target.top) / sourceHeight);
+                    Rectangle(dc, left, top, right, bottom);
+                    SelectObject(dc, oldPen);
+                    DeleteObject(pen);
+                };
+                if (SendMessageW(overlay, BM_GETCHECK, 0, 0) == BST_CHECKED) {
                     for (std::size_t i = 0; i < page.regions.size(); ++i) {
                         const auto& region = page.regions[i];
                         const bool selected = static_cast<int>(i) == selectedFinding;
-                        const COLORREF markerColor = selected ? SELECTED_COLOR
+                        const COLORREF color = selected ? SELECTED_COLOR
                             : region.engine == "noise-context-cluster" ? NOISE_CONTEXT_COLOR : MARK_COLOR;
-                        HPEN pen = CreatePen(PS_SOLID, selected ? scale(3) : scale(2), markerColor);
+                        drawRegion(region, color, selected ? 3 : 2, PS_SOLID);
+                    }
+                }
+                if (trainingMode && pageIndex() < trainingRegionsByPage.size()) {
+                    for (const auto& region : trainingRegionsByPage[pageIndex()])
+                        drawRegion(region, TRAINING_COLOR, 3, PS_SOLID);
+                    if (selectingRegion || keyboardRegionMode) {
+                        RECT selection{std::min(dragStart.x, dragCurrent.x), std::min(dragStart.y, dragCurrent.y),
+                                       std::max(dragStart.x, dragCurrent.x), std::max(dragStart.y, dragCurrent.y)};
+                        HPEN pen = CreatePen(PS_DASH, scale(2), TRAINING_COLOR);
                         HGDIOBJ oldPen = SelectObject(dc, pen);
-                        const int sourceWidth = std::max(1, page.width);
-                        const int sourceHeight = std::max(1, page.height);
-                        const int x1 = std::clamp(region.x, 0, sourceWidth);
-                        const int y1 = std::clamp(region.y, 0, sourceHeight);
-                        const int x2 = std::clamp(region.x + region.w, 0, sourceWidth);
-                        const int y2 = std::clamp(region.y + region.h, 0, sourceHeight);
-                        const int left = target.left + int(double(x1) * (target.right - target.left) / sourceWidth);
-                        const int top = target.top + int(double(y1) * (target.bottom - target.top) / sourceHeight);
-                        const int right = target.left + int(double(x2) * (target.right - target.left) / sourceWidth);
-                        const int bottom = target.top + int(double(y2) * (target.bottom - target.top) / sourceHeight);
-                        Rectangle(dc, left, top, right, bottom);
+                        Rectangle(dc, selection.left, selection.top, selection.right, selection.bottom);
                         SelectObject(dc, oldPen);
                         DeleteObject(pen);
                     }
-                    SelectObject(dc, oldBrush);
                 }
+                SelectObject(dc, oldBrush);
+                if (savedDc) RestoreDC(dc, savedDc);
             }
         } else {
             SetBkMode(dc, TRANSPARENT);
@@ -684,6 +1378,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     ACCEL acceleratorEntries[] = {
         {FVIRTKEY | FCONTROL, 'O', OPEN},
         {FVIRTKEY | FCONTROL, 'S', SAVE},
+        {FVIRTKEY | FCONTROL, VK_ADD, ZOOM_IN},
+        {FVIRTKEY | FCONTROL, VK_OEM_PLUS, ZOOM_IN},
+        {FVIRTKEY | FCONTROL, VK_SUBTRACT, ZOOM_OUT},
+        {FVIRTKEY | FCONTROL, VK_OEM_MINUS, ZOOM_OUT},
+        {FVIRTKEY | FCONTROL, '0', ZOOM_FIT},
+        {FVIRTKEY | FCONTROL, '1', ZOOM_ACTUAL},
         {FVIRTKEY, VK_ESCAPE, CANCEL},
     };
     const auto accelerators = CreateAcceleratorTableW(acceleratorEntries, static_cast<int>(std::size(acceleratorEntries)));

@@ -100,7 +100,7 @@ void checkCount(std::uint32_t count, std::size_t cap, std::size_t remaining, std
 }
 
 void checkImage(const Image& image, std::size_t cap) {
-    if (image.w <= 0 || image.h <= 0 || image.w > 1200 || image.h > 1200)
+    if (image.w <= 0 || image.h <= 0 || image.w > 2048 || image.h > 2048)
         throw std::runtime_error("Invalid worker preview dimensions");
     const auto size = std::uint64_t(image.w) * std::uint64_t(image.h) * 3;
     if (size > cap || size != image.rgb.size()) throw std::runtime_error("Invalid worker preview size");
@@ -369,7 +369,7 @@ Document decodeDocument(std::span<const std::uint8_t> bytes) {
         preview.w = static_cast<int>(reader.u32());
         preview.h = static_cast<int>(reader.u32());
         const auto previewSize = reader.u32();
-        if (preview.w <= 0 || preview.h <= 0 || preview.w > 1200 || preview.h > 1200 ||
+        if (preview.w <= 0 || preview.h <= 0 || preview.w > 2048 || preview.h > 2048 ||
             std::uint64_t(preview.w) * preview.h * 3 != previewSize ||
             previewTotal > maxPreviewBytes - previewSize)
             throw std::runtime_error("Invalid worker preview dimensions");

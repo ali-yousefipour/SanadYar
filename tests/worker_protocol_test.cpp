@@ -9,7 +9,7 @@ int main() {
     source.hash = std::string(64, 'a');
     source.format = "PNG";
     source.pages.push_back({320, 240, true, {{3, 4, 20, 30, "block-mad", 0.625}}, {"synthetic note"}});
-    source.previews.push_back({2, 1, {1, 2, 3, 4, 5, 6}});
+    source.previews.push_back({2048, 1, std::vector<std::uint8_t>(6144, 7)});
     source.notes.push_back("offline test");
     source.ocr.push_back("سلام");
     sy::EngineResult engine;
@@ -103,6 +103,12 @@ int main() {
     CHECK(rejected);
     invalidDocument = source;
     invalidDocument.barcode_payloads[0].page_index = 1;
+    rejected = false;
+    try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
+    CHECK(rejected);
+    invalidDocument = source;
+    invalidDocument.previews[0].w = 2049;
+    invalidDocument.previews[0].rgb.resize(2049 * 3);
     rejected = false;
     try { (void)sy::worker::encodeDocument(invalidDocument); } catch (const std::runtime_error&) { rejected = true; }
     CHECK(rejected);
