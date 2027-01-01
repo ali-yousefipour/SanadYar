@@ -1,5 +1,12 @@
 # گزارش آزمون و معیار انتشار — 2026-12-18
 
+## Stage 10 — زوم، annotation محلی و preview 2048 (PR #17)
+
+- [Run #103](https://github.com/ali-yousefipour/SanadYar/actions/runs/53163270510)، head `413f0bc3f663a47fc84c4a00966e39317a0ce027`: Core CTest برابر ۴/۴ و Windows CTest برابر ۷/۷ گذشت؛ MSVC Release build، بسته‌بندی portable، CLI/OCR فارسی/گزارش، provenance EXIF و lifecycle پنجرهٔ بومی موفق شدند.
+- artifact بیرونی ID `18411495935`، اندازهٔ ۲۵٬۱۳۹٬۸۱۵ بایت و digest `sha256:8920821fd0244ca80e1f42b5f9d68b566a54469af25e7fa3190bd183b83ca5b0` است. Portable ZIP داخلی ۲۵٬۲۰۳٬۰۲۰ بایت بود؛ SHA-256 محلی `45245550337e4d7ab555df7bf3482b3729e7e1d1cfbf2d7f0d9b91b0f65aaf51` با `SHA256SUMS.txt` تطبیق کرد.
+- smoke خودکار GUI فقط بازشدن و بسته‌شدن پنجره را بررسی کرد. تعامل دستی annotation، JSONL و zoom با fixture مصنوعی کامل نشد؛ در اجرای محلی برنامه تصویر ازپیش‌انتخاب‌شده‌ای نمایش داده شد و هیچ اطلاعات یا گزارشی از آن ذخیره نشد.
+- این نتایج صحت فنی build و regression را نشان می‌دهند، نه دقت جرم‌شناسی میدانی. آستانه‌ها calibration نشده‌اند و عملکرد روی اسکن‌ها/دوربین‌ها benchmark نشده است.
+
 ## Stage 09 — خوانش آفلاین QR و بارکد
 
 - [Run #94](https://github.com/ali-yousefipour/SanadYar/actions/runs/50320238133) روی commit قابلیت `746caba2d5a309ade82a2f5fbd5e9dabd87893b4` موفق شد: Core CTest برابر ۴/۴ و Windows Release/CTest برابر ۷/۷، شامل آزمون QR مصنوعی، escaping گزارش HTML و رفت‌وبرگشت نتیجه از worker ویندوز.

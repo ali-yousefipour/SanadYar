@@ -2,11 +2,11 @@
 
 ## مشاهدهٔ محلی بعدی — 2027-01-01
 
-- checkout فعال `F:\SanadYar` روی شاخهٔ `codex/offline-qr-barcode-evidence-20261218` و commit `0053163` است؛ پس از fetch، با `origin` همین شاخه هم‌تراز بود.
-- پیش از این نوبت، worktree هفت فایل تغییرکردهٔ ثبت‌نشده داشت: `README.md`، `src/analysis_control.hpp`، `src/gui.cpp`، `src/worker_protocol.cpp` و سه آزمون مربوط. این تغییرها حفظ شدند و commit/push نشدند.
-- این نوبت پژوهش اولیه را در `FORENSICS_RESEARCH.md` ثبت و README را به آن پیوند داد. هیچ مدل یا کتابخانهٔ جدیدی اضافه نشد؛ مجوز تجاری TruFor مانع روشن ادغام است و عملکرد/حجم سایر گزینه‌ها هنوز روی سخت‌افزار هدف اندازه‌گیری نشده است.
-- `git diff --check` خطایی گزارش نکرد. اجرای CMake/CTest و Windows build در میزکار ممکن نبود: `cmake`, `ctest`, `cl` و `clang-cl` در PATH نیستند و WSL توزیع نصب‌شده ندارد. بنابراین تغییرات محلی پیشین هنوز build/test نشده‌اند و این مشاهده مجوز انتشار یا ادغام نیست.
-- معیارهای accuracy، latency و RAM، اجرای GUI تعاملی، پیاده‌سازی AI/C2PA/تحلیل گروهی، و انتشار release همچنان انجام‌نشده‌اند.
+- شاخهٔ `codex/offline-qr-barcode-evidence-20261218` اکنون commit `413f0bc3f663a47fc84c4a00966e39317a0ce027` را دارد. تغییرهای پیشین WIP بررسی شدند، دو خطای MSVC با بازخورد CI رفع شدند و شاخه به origin push شد.
+- PR #17 روی head فعلی در [Run #103](https://github.com/ali-yousefipour/SanadYar/actions/runs/53163270510) پاس شد: Core برابر ۴/۴ و Windows برابر ۷/۷؛ ساخت Release، بسته‌بندی Portable، OCR فارسی، آزمون‌های CLI و lifecycle پنجره نیز موفق بودند.
+- بستهٔ داخلی Run #103 برابر ۲۵٬۲۰۳٬۰۲۰ بایت است؛ SHA-256 برابر `45245550337e4d7ab555df7bf3482b3729e7e1d1cfbf2d7f0d9b91b0f65aaf51` با `SHA256SUMS.txt` برابر بود. artifact بیرونی CI: `sha256:8920821fd0244ca80e1f42b5f9d68b566a54469af25e7fa3190bd183b83ca5b0`.
+- بازبینی تعاملی annotation با fixture مصنوعی کامل نشد: برنامه یک تصویر محلیِ ازپیش‌انتخاب‌شده نشان داد؛ از آن تصویر استفاده یا گزارشی ذخیره نشد. شواهد UI فعلی فقط smoke باز و بسته شدن پنجره از CI است.
+- ابزارهای build در میزکار نصب نیستند، ولی CI ویندوز و Core همین revision را ساخته و آزموده است. دقت میدانی و کالیبراسیون اندازه‌گیری نشده‌اند. موتور AI، اعتبارسنجی C2PA، تحلیل گروهی/PRNU، benchmark مستقل و انتشار commit ادغام‌شده همچنان بازند.
 
 ## Stage 08 — بازبینی فارسی و رابط Win32 (PR #14)
 
