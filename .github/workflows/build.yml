@@ -60,10 +60,12 @@ jobs:
       - name: Assemble portable distribution and language data
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist,dist/tessdata,dist/licenses
+          New-Item -ItemType Directory -Force dist,dist/tessdata,dist/licenses,dist/fonts
           Copy-Item build/Release/SanadYar*.exe dist/
           Copy-Item build/vcpkg_installed/x64-windows/bin/*.dll dist/
           Copy-Item README.md dist/
+          Copy-Item assets/fonts/Vazir-Regular.ttf,assets/fonts/Vazir-Bold.ttf,assets/fonts/OFL.txt,assets/fonts/SOURCE.txt dist/fonts/
+          if (!(Test-Path dist/fonts/Vazir-Regular.ttf) -or !(Test-Path dist/fonts/Vazir-Bold.ttf) -or !(Test-Path dist/fonts/OFL.txt) -or !(Test-Path dist/fonts/SOURCE.txt)) { throw 'Bundled Vazir font or license/source is missing' }
           $base = 'https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0'
           foreach ($lang in @('fas','eng')) {
             Invoke-WebRequest "$base/$lang.traineddata" -OutFile "dist/tessdata/$lang.traineddata"

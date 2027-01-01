@@ -1,4 +1,5 @@
 #include "presentation.hpp"
+#include <set>
 
 namespace sy {
 
@@ -47,6 +48,37 @@ FindingDescription describeFinding(const Region& region) {
     return {"نشانگر فنی تصویر",
             "یک روش فنی در این ناحیه تفاوتی دیده است. جزئیات فنی در گزارش ثبت می‌شود.",
             "این نشانگر به‌تنهایی اثبات دستکاری یا جعل نیست و باید با شواهد مستقل بررسی شود."};
+}
+
+ScreeningAssessment assessScreening(const std::vector<Page>& pages) {
+    std::set<std::string> methodFamilies;
+    std::size_t findingCount = 0;
+    for (const auto& page : pages) {
+        for (const auto& region : page.regions) {
+            std::string family;
+            if (region.engine == "jpeg-ela") family = "jpeg-ela";
+            else if (region.engine == "exact-copy") family = "exact-copy";
+            else if (startsWith(region.engine, "copy-move-sift-v1-pair-")) family = "copy-move-sift";
+            else if (region.engine == "onnx-patch-model" || region.engine == "external-model") family = "external-model";
+            else continue; // QR, color and contextual noise regions are not forgery cues.
+            methodFamilies.insert(std::move(family));
+            ++findingCount;
+        }
+    }
+    ScreeningAssessment result;
+    result.localizedFindingCount = findingCount;
+    result.methodFamilyCount = methodFamilies.size();
+    if (methodFamilies.empty()) {
+        result.label = "سرنخ موضعیِ دستکاری ثبت نشد";
+        result.explanation = "نبود سرنخ در این بررسی، اصالت سند را ثابت نمی‌کند.";
+    } else if (methodFamilies.size() == 1) {
+        result.label = "یک خانوادهٔ سرنخ؛ بازبینی موردی";
+        result.explanation = "یک روشِ ناحیه‌ای دست‌کم یک علامت ثبت کرده است؛ عوامل عادی نیز می‌توانند آن را ایجاد کنند.";
+    } else {
+        result.label = "چند خانوادهٔ سرنخ؛ بازبینی تخصصی";
+        result.explanation = "چند روشِ ناحیه‌ای علامت ثبت کرده‌اند؛ هم‌پوشانی و علت‌های عادی باید بررسی شوند.";
+    }
+    return result;
 }
 
 std::string engineDisplayName(std::string_view id) {

@@ -45,9 +45,16 @@ if(NOT SANADYAR_CORE_ONLY)
   add_executable(SanadYar WIN32 src/gui.cpp)
   target_link_libraries(SanadYar PRIVATE sydocument comdlg32 gdi32 user32)
   target_compile_definitions(SanadYar PRIVATE UNICODE _UNICODE)
+  add_custom_command(TARGET SanadYar POST_BUILD
+   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:SanadYar>/fonts"
+   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/assets/fonts/Vazir-Regular.ttf" "$<TARGET_FILE_DIR:SanadYar>/fonts/Vazir-Regular.ttf"
+   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/assets/fonts/Vazir-Bold.ttf" "$<TARGET_FILE_DIR:SanadYar>/fonts/Vazir-Bold.ttf"
+   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/assets/fonts/OFL.txt" "$<TARGET_FILE_DIR:SanadYar>/fonts/OFL.txt"
+   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PROJECT_SOURCE_DIR}/assets/fonts/SOURCE.txt" "$<TARGET_FILE_DIR:SanadYar>/fonts/SOURCE.txt")
   add_executable(SanadYar-worker src/worker_main.cpp)
   target_link_libraries(SanadYar-worker PRIVATE sydocument)
   install(TARGETS SanadYar SanadYar-worker RUNTIME DESTINATION .)
+  install(DIRECTORY assets/fonts/ DESTINATION fonts)
  endif()
  add_executable(SanadYar-cli src/cli.cpp)
  target_link_libraries(SanadYar-cli PRIVATE sydocument)
