@@ -40,5 +40,17 @@ int main() {
     CHECK(localizeNote("ZXing QR/barcode symbol decoded [QR_CODE]; payload text is available only by explicit report opt-in.")
               .find("انتخاب صریح") != std::string::npos);
     CHECK(localizeNote("Copy-move SIFT v1 unavailable: test reason").find("در دسترس نبود") != std::string::npos);
+    const auto emptyAssessment = assessScreening({Page{120, 90, true, {}, {}}});
+    CHECK(emptyAssessment.methodFamilyCount == 0 && emptyAssessment.localizedFindingCount == 0);
+    CHECK(emptyAssessment.explanation.find("اصالت سند را ثابت نمی‌کند") != std::string::npos);
+    const auto oneFamilyAssessment = assessScreening({Page{120, 90, true,
+        {{1, 1, 32, 32, "exact-copy", 1}, {33, 1, 32, 32, "exact-copy", 1},
+         {2, 2, 20, 20, "zxing-barcode", 0}, {3, 3, 20, 20, "noise-context-cluster", 5}}, {}}});
+    CHECK(oneFamilyAssessment.localizedFindingCount == 2 && oneFamilyAssessment.methodFamilyCount == 1);
+    const auto multipleFamiliesAssessment = assessScreening({Page{120, 90, true,
+        {{1, 1, 32, 32, "exact-copy", 1}, {33, 1, 32, 32, "copy-move-sift-v1-pair-a", 0.8},
+         {2, 2, 20, 20, "jpeg-ela", 0.7}}, {}}});
+    CHECK(multipleFamiliesAssessment.methodFamilyCount == 3);
+    CHECK(multipleFamiliesAssessment.label.find("بازبینی تخصصی") != std::string::npos);
     return 0;
 }
