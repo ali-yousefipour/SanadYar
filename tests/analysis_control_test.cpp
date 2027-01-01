@@ -22,7 +22,7 @@ int main(){
  CHECK(empty.used()==0);
  for(unsigned n=1;n<=AnalysisBudget::maxPages;++n){
   auto edge=AnalysisBudget::previewEdge(n);
-  CHECK(edge>0&&edge<=1200);
+  CHECK(edge>0&&edge<=AnalysisBudget::maxPreviewEdge);
   CHECK(3ull*n*edge*edge<=AnalysisBudget::maxPreviewBytes);
  }
  CHECK(rejected([]{AnalysisBudget::previewEdge(0);}));

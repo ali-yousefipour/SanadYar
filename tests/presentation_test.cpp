@@ -5,11 +5,14 @@
 
 int main() {
     using namespace sy;
-    const Region noise{32, 64, 32, 32, "noise", 5.2};
+    const Region noise{32, 64, 64, 32, "noise-context-cluster", 5.2};
     const auto noiseText = describeFinding(noise);
-    CHECK(noiseText.title.find("نویز") != std::string::npos);
-    CHECK(noiseText.explanation.find("تفاوت") != std::string::npos);
+    CHECK(noiseText.title.find("نشانهٔ کمکی") != std::string::npos);
+    CHECK(noiseText.explanation.find("گروه‌بندی") != std::string::npos);
     CHECK(noiseText.caution.find("به‌تنهایی") != std::string::npos);
+    CHECK(engineDisplayName(noise.engine).find("نشانهٔ کمکی") != std::string::npos);
+    CHECK(localizeNote("Noise tile deviations grouped into 2 contextual regions from 7 tiles; noise alone is not a localized manipulation finding.")
+              .find("7 بلوک در 2 ناحیه") != std::string::npos);
 
     const Region copy{64, 96, 32, 32, "exact-copy", 1.0};
     const auto copyText = describeFinding(copy);
@@ -18,12 +21,24 @@ int main() {
 
     const Region sift{128, 160, 64, 48, "copy-move-sift-v1-pair-b", 0.75};
     CHECK(describeFinding(sift).explanation.find("مبدأ را مشخص نمی‌کند") != std::string::npos);
+    const Region barcode{120, 80, 90, 90, "zxing-barcode", 0.0};
+    CHECK(describeFinding(barcode).title.find("بارکد") != std::string::npos);
+    CHECK(describeFinding(barcode).caution.find("تطبیق") != std::string::npos);
+    const Region colorOnly{97, 97, 32, 32, "chroma", 9.0};
+    CHECK(describeFinding(colorOnly).caution.find("به‌تنهایی یافتهٔ دستکاری محسوب نمی‌شود") != std::string::npos);
+    CHECK(engineDisplayName("zxing-barcode-reader").find("ZXing") != std::string::npos);
+    CHECK(engineSummary("zxing-barcode-reader").find("استعلام") != std::string::npos);
     CHECK(engineDisplayName("jpeg-dct-histogram-periodicity").find("آزمایشی") != std::string::npos);
     CHECK(engineSummary("jpeg-exif-metadata").find("احراز نشده") != std::string::npos);
     CHECK(engineStatusLabel(EngineStatus::insufficient_input).find("کافی") != std::string::npos);
     CHECK(localizeNote("Editor-related string in JPEG APP1 metadata (not proof of forgery).")
               .find("به‌تنهایی نشانهٔ جعل نیست") != std::string::npos);
     CHECK(localizeNote("OCR not requested.").find("درخواست نشده") != std::string::npos);
+    CHECK(localizeNote("Color-only variation is not listed as a localized manipulation indicator; stamps, ink and colored printing can be normal.")
+              .find("مهر، جوهر و چاپ رنگی") != std::string::npos);
+    CHECK(localizeNote("ZXing QR/barcode payload (unverified): code").find("اعتبارسنجی‌نشده") != std::string::npos);
+    CHECK(localizeNote("ZXing QR/barcode symbol decoded [QR_CODE]; payload text is available only by explicit report opt-in.")
+              .find("انتخاب صریح") != std::string::npos);
     CHECK(localizeNote("Copy-move SIFT v1 unavailable: test reason").find("در دسترس نبود") != std::string::npos);
     return 0;
 }

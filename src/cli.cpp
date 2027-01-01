@@ -7,17 +7,19 @@
 #endif
 namespace fs=std::filesystem;
 int run(const std::vector<fs::path>& args){
- if(args.size()<3||args.size()>5){std::cerr<<"Usage: SanadYar-cli <document> <new-report.html> [tessdata-dir] [model.onnx]\n";return 2;}
+ bool includeSensitiveBarcodePayload=false;std::vector<fs::path> positional;positional.reserve(args.size());
+ for(const auto& arg:args){if(arg==fs::path("--include-sensitive-barcode-data"))includeSensitiveBarcodePayload=true;else positional.push_back(arg);}
+ if(positional.size()<3||positional.size()>5){std::cerr<<"Usage: SanadYar-cli <document> <new-report.html> [tessdata-dir] [model.onnx] [--include-sensitive-barcode-data]\n";return 2;}
  try {
-  auto tess=args.size()>=4?args[3]:fs::absolute(args[0]).parent_path()/"tessdata";
-  auto m=args.size()==5?args[4]:fs::path{};
+  auto tess=positional.size()>=4?positional[3]:fs::absolute(positional[0]).parent_path()/"tessdata";
+  auto m=positional.size()==5?positional[4]:fs::path{};
   auto d=
 #ifdef _WIN32
-   sy::inspectIsolated(args[1],tess,m);
+   sy::inspectIsolated(positional[1],tess,m);
 #else
-   sy::inspect(args[1],tess,m);
+   sy::inspect(positional[1],tess,m);
 #endif
-  sy::saveReport(args[2],sy::report(d));
+  sy::saveReport(positional[2],sy::report(d,includeSensitiveBarcodePayload));
   std::cout<<"SHA-256: "<<d.hash<<"\nPages: "<<d.pages.size()<<"\nReport written; inspect indicators, not a forgery verdict.\n";return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 #ifdef _WIN32
