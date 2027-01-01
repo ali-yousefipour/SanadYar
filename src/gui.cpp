@@ -182,6 +182,7 @@ std::size_t pageIndex() {
 
 void populateFindings(HWND window);
 void show(HWND window);
+void layout(HWND window);
 
 void ensureTrainingState() {
     if (!currentDocument) { trainingRegionsByPage.clear(); trainingLabelsByPage.clear(); return; }
